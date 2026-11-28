@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package plugins.csx;
+
+// CSXPeer is served over TCP to other CSX instances, unlike CSX which is only
+// served locally. It is the control plane for peer to peer transfers: the
+// object's data itself is transferred out of band.
+service CSXPeer {
+  // OpenPeer pins an object in the cache of the serving CSX instance, so that
+  // it is not evicted while the caller copies it.
+  // Fails with NOT_FOUND if the object is not cached, and with UNAVAILABLE if
+  // it is still being copied into the cache.
+  rpc OpenPeer(OpenPeerReq) returns (OpenPeerResp) {}
+  // ClosePeer releases an object pinned by OpenPeer.
+  rpc ClosePeer(ClosePeerReq) returns (ClosePeerResp) {}
+}
+
+message OpenPeerReq {
+  string ObjectID = 1;
+}
+
+message FileInfo {
+  // Path relative to the root of the object. Empty if the object is a single file.
+  string Name = 1;
+  uint64 Size = 2;
+}
+
+message OpenPeerResp {
+  string Handle = 1;
+  repeated FileInfo Files = 2;
+}
+
+message ClosePeerReq {
+  string ObjectID = 1;
+  string Handle = 2;
+}
+
+message ClosePeerResp {}
