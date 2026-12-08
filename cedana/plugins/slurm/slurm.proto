@@ -9,6 +9,7 @@ message Slurm {
   // Per-job directory patterns, e.g. /scratch/slurm-%j (%j: the job ID), whose contents a dump
   // carries and a restore puts back
   repeated string ScratchDirs = 4;
-  // The most bytes of their contents a dump carries (0: the default)
+  // The size limit, in bytes, for the scratch directories' contents in a dump. 0 means the
+  // engine's default, 10 GiB
   uint64 ScratchDirMaxSize = 5;
 }
