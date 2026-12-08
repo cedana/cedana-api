@@ -6,4 +6,9 @@ message Slurm {
   uint32 JobID = 1;
   uint32 PID = 2;
   string Hostname = 3;
+  // Per-job directory patterns, e.g. /scratch/slurm-%j (%j: the job ID), whose contents a dump
+  // carries and a restore puts back
+  repeated string ScratchDirs = 4;
+  // The most bytes of their contents a dump carries (0: the default)
+  uint64 ScratchDirMaxSize = 5;
 }
