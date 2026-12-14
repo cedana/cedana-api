@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package cedana.v1;
+package propagator.v1;
 
-import "cedana/v1/workload.proto";
+import "propagator/v1/workload.proto";
 import "google/protobuf/timestamp.proto";
 
 // A checkpoint as its manifest describes it. The manifest is written beside the checkpoint data and

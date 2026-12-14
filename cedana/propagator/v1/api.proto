@@ -1,12 +1,12 @@
 syntax = "proto3";
 
-package cedana.v1;
+package propagator.v1;
 
-import "cedana/v1/checkpoint.proto";
-import "cedana/v1/cluster.proto";
-import "cedana/v1/operation.proto";
-import "cedana/v1/policy.proto";
-import "cedana/v1/workload.proto";
+import "propagator/v1/checkpoint.proto";
+import "propagator/v1/cluster.proto";
+import "propagator/v1/operation.proto";
+import "propagator/v1/policy.proto";
+import "propagator/v1/workload.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
 
