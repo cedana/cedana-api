@@ -6,4 +6,10 @@ message Slurm {
   uint32 JobID = 1;
   uint32 PID = 2;
   string Hostname = 3;
+  // The per-job directory pattern, e.g. /scratch/slurm-%j (%j: the job ID), whose contents a dump
+  // carries and a restore puts back
+  string ScratchDir = 4;
+  // The size limit, in bytes, for the scratch directory's contents in a dump. 0 means the
+  // engine's default, 10 GiB
+  uint64 ScratchDirMaxSize = 5;
 }
