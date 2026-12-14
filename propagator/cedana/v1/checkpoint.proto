@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package cedana.v1;
+
+import "cedana/v1/workload.proto";
+import "google/protobuf/timestamp.proto";
+
+// A checkpoint as its manifest describes it. The manifest is written beside the checkpoint data and
+// is the only record of it: a checkpoint exists because storage holds a complete one.
+message Checkpoint {
+  string id = 1;
+  string name = 2;
+  string operation_id = 3; // the operation that wrote it
+  string parent_id = 4; // for a delta checkpoint
+  CheckpointSource source = 5;
+  repeated TaskCheckpoint tasks = 6; // one per task; several for a multi-node workload
+  CheckpointState state = 7;
+  google.protobuf.Timestamp created_at = 8;
+  int64 size_bytes = 9;
+  Writer writer = 10;
+  uint32 manifest_version = 11;
+}
+
+enum CheckpointState {
+  CHECKPOINT_STATE_UNSPECIFIED = 0;
+  CHECKPOINT_STATE_WRITING = 1;
+  CHECKPOINT_STATE_READY = 2;
+  CHECKPOINT_STATE_FAILED = 3; // partial data; never restored from
+  CHECKPOINT_STATE_DEPRECATED = 4; // kept, but declarative restore skips it
+}
+
+// Where the checkpoint came from, kept so it can be restored after the source is gone.
+message CheckpointSource {
+  string organization_id = 1;
+  string cluster_id = 2;
+  Workload workload = 3;
+  string execution_id = 4;
+  bytes spec = 5; // the scheduler's own description of the execution, as it was
+}
+
+message TaskCheckpoint {
+  string task_id = 1;
+  string task_name = 2;
+  string node = 3;
+  string path = 4; // storage URL
+  bool node_local = 5; // restorable only on `node`
+  string checksum = 6; // "sha256:<hex>"
+  int64 size_bytes = 7;
+  bool gpu = 8;
+}
+
+// Everything that wrote the checkpoint, checked before a restore touches anything.
+message Writer {
+  string release = 1;
+  map<string, string> versions = 2; // cedana, criu and each plugin
+  string kernel = 3;
+  string arch = 4;
+  string gpu_driver = 5;
+}
+
+message Compatibility {
+  bool restorable = 1;
+  repeated string reasons = 2; // why not, each naming the component and versions
+}
+
+message CheckpointFile {
+  string path = 1;
+  int64 size_bytes = 2;
+  bool directory = 3;
+}

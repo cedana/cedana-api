@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package cedana.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// One checkpoint or restore, of a whole workload execution. Its id ties together the stages, the
+// checkpoint manifest, logs, traces and usage. Every operation ends: succeeded, failed, cancelled or
+// timed out.
+message Operation {
+  string id = 1;
+  OperationKind kind = 2;
+  string cluster_id = 3;
+  string workload_id = 4;
+  string execution_id = 5;
+  string checkpoint_id = 6; // written by a checkpoint; read by a restore
+  Trigger trigger = 7;
+  string policy = 8; // when a policy triggered it
+  string actor = 9; // who asked, as the cluster authenticated them
+  OperationState state = 10;
+  FailureReason failure_reason = 11;
+  string message = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp finished_at = 14;
+  repeated Stage stages = 15;
+}
+
+enum OperationKind {
+  OPERATION_KIND_UNSPECIFIED = 0;
+  OPERATION_KIND_CHECKPOINT = 1;
+  OPERATION_KIND_RESTORE = 2;
+}
+
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  OPERATION_STATE_RUNNING = 1;
+  OPERATION_STATE_SUCCEEDED = 2;
+  OPERATION_STATE_FAILED = 3;
+  OPERATION_STATE_CANCELLED = 4;
+  OPERATION_STATE_TIMED_OUT = 5;
+}
+
+enum Trigger {
+  TRIGGER_UNSPECIFIED = 0;
+  TRIGGER_MANUAL = 1;
+  TRIGGER_INTERVAL = 2;
+  TRIGGER_PREEMPTION = 3;
+  TRIGGER_MAINTENANCE = 4;
+  TRIGGER_DECLARATIVE = 5; // a new execution carrying a checkpoint name
+}
+
+enum FailureReason {
+  FAILURE_REASON_UNSPECIFIED = 0;
+  FAILURE_REASON_NOT_FOUND = 1; // no such workload or execution in the cluster
+  FAILURE_REASON_ID_MISMATCH = 2; // the name now belongs to a different execution
+  FAILURE_REASON_TERMINATING = 3;
+  FAILURE_REASON_NOT_CHECKPOINTABLE = 4;
+  FAILURE_REASON_IN_PROGRESS = 5; // another operation on the same execution is running
+  FAILURE_REASON_INCOMPATIBLE = 6; // the checkpoint's writer versions cannot be restored here
+  FAILURE_REASON_STORAGE = 7;
+  FAILURE_REASON_NODE_LOCAL = 8; // the checkpoint is on another node's disk
+  FAILURE_REASON_NOT_ENTITLED = 9;
+  FAILURE_REASON_INTERNAL = 10;
+}
+
+message Stage {
+  string name = 1; // e.g. "freeze", "dump", "gpu", "upload"
+  string task_id = 2; // empty for a stage of the whole operation
+  google.protobuf.Timestamp started_at = 3;
+  google.protobuf.Duration duration = 4;
+  int64 bytes = 5;
+  string error = 6;
+}
+
+message LogLine {
+  google.protobuf.Timestamp time = 1;
+  string severity = 2;
+  string node = 3;
+  string component = 4; // which Cedana binary or plugin
+  string message = 5;
+  map<string, string> fields = 6;
+}
