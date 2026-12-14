@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "propagator/v1/checkpoint.proto";
+import "propagator/v1/operation.proto";
+import "propagator/v1/workload.proto";
+
+// How the Cedana helper on each node works with its cluster's spoke. The helper dials the spoke and
+// keeps one stream open, so nothing connects in to a node, and an open stream is how the spoke
+// knows a node can take work: a request for a node without one fails at once.
+service NodeAgent {
+  rpc Connect(stream NodeMessage) returns (stream Work);
+}
+
+message NodeMessage {
+  oneof message {
+    NodeHello hello = 1; // first, once
+    // An operation as far as this node has got with it. Sent for work the spoke gave, and for
+    // operations that start on the node, such as a restore when a new execution carries a
+    // checkpoint name. Stages are added to the ones already sent.
+    Operation operation = 2;
+    Checkpoint checkpoint = 3; // the manifest of a checkpoint this node finished writing
+  }
+}
+
+message NodeHello {
+  string node = 1;
+  map<string, string> versions = 2; // cedana and each plugin, by name
+}
+
+// Something for the node to do. The node answers with NodeMessage.operation until it ends.
+message Work {
+  Operation operation = 1;
+  oneof do {
+    CheckpointWork checkpoint = 2;
+    bool cancel = 3;
+  }
+}
+
+message CheckpointWork {
+  string checkpoint_id = 1;
+  string checkpoint_name = 2;
+  Workload workload = 3; // with only the execution to checkpoint, and only this node's tasks
+  string storage = 4; // empty for the node's default
+  map<string, string> options = 5;
+}
