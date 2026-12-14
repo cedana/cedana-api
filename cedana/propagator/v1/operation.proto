@@ -24,6 +24,7 @@ message Operation {
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp finished_at = 14;
   repeated Stage stages = 15;
+  string namespace = 16; // the workload's
 }
 
 enum OperationKind {
