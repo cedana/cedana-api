@@ -36,6 +36,8 @@ message ProcessState {
   string GPUID = 17; // GPU controller ID
 
   repeated ProcessState Children = 18; // child processes
+
+  bool TPUEnabled = 19; // the checkpoint holds the state of a PJRT worker in <images>/tpu
 }
 
 message File {

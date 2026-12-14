@@ -228,6 +228,7 @@ message RunReq {
   bool GPUEnabled = 20; // whether to enable GPU C/R support for the job
   bool GPUTracing = 21; // whether to enable GPU tracing for the job
   string GPUID = 22; // Existing GPU controller ID to attach to
+  bool TPUEnabled = 23; // whether to enable TPU C/R support for the job, through the PJRT worker of the tpu plugin
 }
 
 message RunResp {
