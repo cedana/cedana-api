@@ -74,8 +74,81 @@ service Enrollment {
   }
 }
 
+// Cedana's binaries and plugins. A spoke calls it with its cluster's credential and serves the
+// same routes inside its cluster from a cache, so nodes ask their spoke and never Cedana Cloud.
+// The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch
+// and build as query parameters; it answers the bytes or a redirect to them.
+service Registry {
+  // What the registry has of each name. A name it has nothing of is left out.
+  rpc ListBinaries(ListBinariesRequest) returns (ListBinariesResponse) {
+    option (google.api.http) = {get: "/v1/registry/binaries"};
+  }
+}
+
+// Files in Cedana's own storage (cedana://), kept per organization. Called with the cluster's
+// credential; the spoke passes its nodes' calls on.
+service Storage {
+  // Where to GET the file from, for a short while.
+  rpc CreateDownload(FileRequest) returns (FileURL) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:download"
+      body: "*"
+    };
+  }
+  // Where to PUT the file, for a short while.
+  rpc CreateUpload(FileRequest) returns (FileURL) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:upload"
+      body: "*"
+    };
+  }
+  rpc DeleteFile(FileRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:delete"
+      body: "*"
+    };
+  }
+  // The names directly under a path. Empty for a path that is a file or does not exist.
+  rpc ListFiles(FileRequest) returns (ListFilesResponse) {
+    option (google.api.http) = {get: "/v1/storage/files"};
+  }
+}
+
+// What a cluster tells Cedana about itself, with its credential. Sending is never waited for by
+// anything the cluster does; a record sent twice is kept once. Cedana's own logs, traces and
+// metrics are not records: they are POSTed as OpenTelemetry over HTTP under /otlp/, with the same
+// credential, by the spoke for its nodes.
+service Reporting {
+  rpc Report(ReportRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/reports"
+      body: "*"
+    };
+  }
+  // The caller's organization's usage by day, for a signed-in member.
+  rpc ListUsage(ListUsageRequest) returns (ListUsageResponse) {
+    option (google.api.http) = {get: "/v1/usage"};
+  }
+}
+
 // What Cedana staff do, with the staff token.
 service Staff {
+  // Where to PUT a binary that a release build made, under its version and as the latest.
+  rpc CreateBinaryUpload(CreateBinaryUploadRequest) returns (BinaryUpload) {
+    option (google.api.http) = {
+      post: "/v1/staff/registry/uploads"
+      body: "*"
+    };
+  }
+  rpc ListStaffUsage(ListUsageRequest) returns (ListUsageResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/usage"};
+  }
+  rpc ListStaffOperations(ListStaffOperationsRequest) returns (ListStaffOperationsResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/operations"};
+  }
+  rpc ListStaffClusters(ListStaffClustersRequest) returns (ListClustersResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/clusters"};
+  }
   rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
     option (google.api.http) = {get: "/v1/staff/organizations"};
   }
@@ -94,6 +167,8 @@ message Organization {
   string gateway = 3; // host:port its clusters' spokes connect to
   string url = 4; // where its people open the UI
   google.protobuf.Timestamp created_at = 5;
+  // What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by staff.
+  repeated string capabilities = 6;
 }
 
 message Cluster {
@@ -104,6 +179,7 @@ message Cluster {
   string release = 5; // the Cedana release it last reported
   google.protobuf.Timestamp enrolled_at = 6;
   google.protobuf.Timestamp last_seen = 7; // when it last enrolled or renewed
+  ClusterRecord reported = 8; // what it last reported of itself, if it has
 }
 
 message EnrollmentToken {
@@ -119,6 +195,7 @@ message Credential {
   google.protobuf.Timestamp expires_at = 2;
   string organization_id = 3;
   string gateway = 4; // empty when the organization has none
+  repeated string capabilities = 5; // the organization's, as of now
 }
 
 message GetOrganizationRequest {}
@@ -151,4 +228,137 @@ message ListOrganizationsRequest {}
 
 message ListOrganizationsResponse {
   repeated Organization organizations = 1;
+}
+
+message ListBinariesRequest {
+  repeated string names = 1; // each a file's name, or name@version for one version of it
+  string release = 2; // the Cedana release asking: the version of the files that release itself made
+  string arch = 3; // amd64 when empty
+  string build = 4; // release when empty, or alpha
+}
+
+message ListBinariesResponse {
+  repeated Binary binaries = 1;
+}
+
+message Binary {
+  string name = 1;
+  string version = 2;
+  int64 size = 3;
+  google.protobuf.Timestamp published_at = 4;
+  string checksum = 5; // CRC32 of the file, as the build recorded it
+}
+
+message CreateBinaryUploadRequest {
+  string repository = 1; // the repository that built it, e.g. cedana or cedana-gpu
+  string name = 2;
+  string version = 3;
+  string arch = 4;
+  string build = 5;
+  string checksum = 6;
+}
+
+message BinaryUpload {
+  repeated string urls = 1; // PUT the file to each
+  map<string, string> headers = 2; // to send with each PUT
+}
+
+message FileRequest {
+  string path = 1; // within the organization's storage
+}
+
+message FileURL {
+  string url = 1;
+}
+
+message ListFilesResponse {
+  repeated string names = 1;
+}
+
+message ReportRequest {
+  repeated Record records = 1;
+}
+
+// One thing a cluster reports. Its id is the cluster's own for it, so a resend is recognised.
+message Record {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  oneof what {
+    OperationRecord operation = 3;
+    UsageRecord usage = 4;
+    ClusterRecord cluster = 5;
+  }
+}
+
+// A checkpoint or restore that ended, without anything of the workload's own data.
+message OperationRecord {
+  string kind = 1; // checkpoint or restore
+  string trigger = 2; // manual, policy, preemption, maintenance or declarative
+  string state = 3; // succeeded, failed or cancelled
+  string namespace = 4;
+  string workload = 5;
+  string checkpoint_id = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp ended_at = 8;
+  string failure = 9;
+  int64 size = 10; // of the checkpoint, in bytes
+  bool gpu = 11;
+  string actor = 12;
+}
+
+// GPU memory Cedana managed for one workload over a stretch of time.
+message UsageRecord {
+  google.protobuf.Timestamp start = 1;
+  google.protobuf.Timestamp end = 2;
+  string namespace = 3;
+  string workload = 4;
+  int32 gpus = 5;
+  int64 gpu_memory = 6; // bytes, of all its GPUs together
+}
+
+// The cluster as it is now.
+message ClusterRecord {
+  string release = 1;
+  int32 nodes = 2;
+  int32 ready_nodes = 3; // with Cedana installed and connected
+  int32 gpus = 4;
+  map<string, string> versions = 5; // of each component installed, by name
+}
+
+message ListUsageRequest {
+  string organization_id = 1; // for staff; a member's own organization otherwise
+  google.protobuf.Timestamp since = 2; // 30 days ago when unset
+}
+
+message ListUsageResponse {
+  repeated UsageDay days = 1;
+}
+
+message UsageDay {
+  string day = 1; // YYYY-MM-DD, UTC
+  string cluster_id = 2;
+  double gpu_memory_gib_hours = 3;
+  double gpu_hours = 4;
+  int32 checkpoints = 5;
+  int32 restores = 6;
+  int32 failed = 7; // operations
+}
+
+message ListStaffOperationsRequest {
+  string organization_id = 1;
+  int32 limit = 2; // 100 when unset
+}
+
+message ListStaffOperationsResponse {
+  repeated ReportedOperation operations = 1;
+}
+
+message ReportedOperation {
+  string id = 1;
+  string cluster_id = 2;
+  OperationRecord operation = 3;
+}
+
+message ListStaffClustersRequest {
+  string organization_id = 1;
 }
