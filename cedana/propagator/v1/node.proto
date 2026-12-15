@@ -21,6 +21,7 @@ message NodeMessage {
     // checkpoint name. Stages are added to the ones already sent.
     Operation operation = 2;
     Checkpoint checkpoint = 3; // the manifest of a checkpoint this node finished writing
+    StorageResult storage = 4; // the answer to Work.storage
   }
 }
 
@@ -35,6 +36,7 @@ message Work {
   oneof do {
     CheckpointWork checkpoint = 2;
     bool cancel = 3;
+    StorageWork storage = 4; // not part of an operation
   }
 }
 
@@ -44,4 +46,26 @@ message CheckpointWork {
   Workload workload = 3; // with only the execution to checkpoint, and only this node's tasks
   string storage = 4; // empty for the node's default
   map<string, string> options = 5;
+}
+
+// Something to do in checkpoint storage, which the spoke reaches only through a node. Answered once,
+// with NodeMessage.storage.
+message StorageWork {
+  string id = 1; // repeated in the answer
+  oneof do {
+    string scan = 2; // list the checkpoints with a manifest in this directory; empty for the node's default
+    CheckpointPaths delete = 3;
+  }
+}
+
+// Where the tasks of one checkpoint are, as their manifests say.
+message CheckpointPaths {
+  repeated string paths = 1;
+}
+
+message StorageResult {
+  string id = 1;
+  string error = 2; // empty when it worked
+  string directory = 3; // after a scan: the directory scanned
+  repeated Checkpoint checkpoints = 4; // after a scan: every checkpoint there, with this node's tasks
 }
