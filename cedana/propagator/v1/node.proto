@@ -28,6 +28,7 @@ message NodeMessage {
 message NodeHello {
   string node = 1;
   map<string, string> versions = 2; // cedana and each plugin, by name
+  map<string, Fact> facts = 3; // of this node, as its health check reports them
 }
 
 // Something for the node to do. The node answers with NodeMessage.operation until it ends.
@@ -56,7 +57,14 @@ message StorageWork {
   oneof do {
     string scan = 2; // list the checkpoints with a manifest in this directory; empty for the node's default
     CheckpointPaths delete = 3;
+    CheckpointPaths check = 4; // whether this node can restore the checkpoint
+    Deprecate deprecate = 5;
   }
+}
+
+message Deprecate {
+  repeated string paths = 1;
+  string by = 2;
 }
 
 // Where the tasks of one checkpoint are, as their manifests say.
@@ -69,4 +77,6 @@ message StorageResult {
   string error = 2; // empty when it worked
   string directory = 3; // after a scan: the directory scanned
   repeated Checkpoint checkpoints = 4; // after a scan: every checkpoint there, with this node's tasks
+  repeated string blocks = 5; // after a check: why this node refuses to restore it
+  repeated string warnings = 6; // after a check: what may go wrong, without refusing
 }

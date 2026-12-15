@@ -83,6 +83,10 @@ service Daemon {
   rpc ListPath(ListPathReq) returns (ListPathResp) {}
   // Stream the contents of the provided path, or of an entry inside it
   rpc ReadPath(ReadPathReq) returns (stream ReadPathResp) {}
+  // Whether this machine can restore the dump at the path, by the rules a restore applies
+  rpc Compatibility(CompatibilityReq) returns (CompatibilityResp) {}
+  // Mark the dump at the path as deprecated, in its manifest
+  rpc Deprecate(DeprecateReq) returns (DeprecateResp) {}
 }
 
 ////////////////////////
@@ -133,18 +137,42 @@ message Manifest {
   int64 Size = 6; // bytes, before compression
   string Checksum = 7; // GPU state checksum, as in DumpResp
   bool GPU = 8;
-  Writer Writer = 9;
+  reserved 9;
   map<string, string> Labels = 10; // from DumpReq
+  // What wrote the dump and what it was written on, by name (see Fact). Compared with the facts
+  // of the machine that restores it, before a restore touches anything.
+  map<string, Fact> Facts = 11;
+  Deprecation Deprecated = 12; // unset for a dump in use
 }
 
-// Everything that wrote a dump, checked before a restore touches anything.
-message Writer {
-  string Cedana = 1;
-  map<string, string> Plugins = 2; // installed plugin name to version
-  string Kernel = 3;
-  string Arch = 4;
-  string GPUDriver = 5;
+// One thing known about a dump or a machine, such as "cedana.version", "cpu.arch",
+// "gpu.driver.version" or "gpu.cuda.versions". Each component names and reports its own; one
+// nobody reported is simply not compared.
+message Fact {
+  repeated string Values = 1;
 }
+
+// A deprecated dump is kept and can still be restored by name, but nothing picks it by itself.
+message Deprecation {
+  int64 At = 1; // unix seconds
+  string By = 2;
+}
+
+message CompatibilityReq {
+  string Path = 1; // of the dump
+}
+
+message CompatibilityResp {
+  repeated string Blocks = 1; // why a restore here is refused; empty when it is not
+  repeated string Warnings = 2; // what may go wrong, without refusing
+}
+
+message DeprecateReq {
+  string Path = 1; // of the dump
+  string By = 2;
+}
+
+message DeprecateResp {}
 
 message DumpResp {
   repeated string Messages = 1; // messages from the dump

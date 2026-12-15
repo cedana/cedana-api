@@ -3,6 +3,7 @@ syntax = "proto3";
 package propagator.v1;
 
 import "google/protobuf/timestamp.proto";
+import "propagator/v1/checkpoint.proto";
 
 // What schedules workloads on a cluster. A new cluster type is a new value here and a new driver in
 // the spoke; nothing else in the API changes.
@@ -35,6 +36,7 @@ message Node {
   map<string, string> overrides = 9; // plugins pinned away from the release: name -> version
   map<string, string> labels = 10;
   bool leaving = 11; // being drained or reclaimed: cordoned, or tainted for removal
+  map<string, Fact> facts = 12; // what a checkpoint's facts are compared with to restore here
 }
 
 message Gpu {

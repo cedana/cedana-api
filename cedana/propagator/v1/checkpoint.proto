@@ -17,9 +17,11 @@ message Checkpoint {
   CheckpointState state = 7;
   google.protobuf.Timestamp created_at = 8;
   int64 size_bytes = 9;
-  Writer writer = 10;
+  reserved 10;
   uint32 manifest_version = 11;
   string policy = 12; // the policy that had it written, as an operation names it; its retention applies
+  map<string, Fact> facts = 13; // what wrote it and what it was written on, from its manifests
+  Deprecation deprecation = 14; // set when state is deprecated
 }
 
 enum CheckpointState {
@@ -51,17 +53,33 @@ message TaskCheckpoint {
 }
 
 // Everything that wrote the checkpoint, checked before a restore touches anything.
-message Writer {
-  string release = 1;
-  map<string, string> versions = 2; // cedana, criu and each plugin
-  string kernel = 3;
-  string arch = 4;
-  string gpu_driver = 5;
+// One thing known about a checkpoint or a node, such as "cedana.version", "cpu.arch",
+// "gpu.driver.version" or "gpu.cuda.versions". Each component names and reports its own.
+message Fact {
+  repeated string values = 1;
 }
 
+// A deprecated checkpoint is kept and can still be restored by id, but declarative restore and
+// "the latest" skip it. Only a person deprecates one.
+message Deprecation {
+  google.protobuf.Timestamp at = 1;
+  string by = 2;
+}
+
+// Whether a checkpoint can be restored, as each connected node judges it by the rules its release
+// ships with. A fact with no rule, or one a side does not report, never refuses a restore.
 message Compatibility {
-  bool restorable = 1;
-  repeated string reasons = 2; // why not, each naming the component and versions
+  bool restorable = 1; // on at least one node
+  reserved 2;
+  repeated NodeCompatibility nodes = 3;
+}
+
+message NodeCompatibility {
+  string node = 1;
+  bool restorable = 2;
+  repeated string blocks = 3; // why not, each naming the fact and both values
+  repeated string warnings = 4; // what may go wrong, without refusing
+  string error = 5; // the node could not be asked
 }
 
 message CheckpointFile {

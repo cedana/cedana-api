@@ -8,6 +8,13 @@ message HealthCheckReq {
 
 message HealthCheckResp {
   repeated HealthCheckResult Results = 1;
+  // This machine's facts: what a dump's facts are compared with on restore. The values are
+  // lists, as a machine can have several of a thing.
+  map<string, HealthFact> Facts = 2;
+}
+
+message HealthFact {
+  repeated string Values = 1;
 }
 
 message HealthCheckResult {
