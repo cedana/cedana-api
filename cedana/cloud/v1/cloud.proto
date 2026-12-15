@@ -191,6 +191,9 @@ message Organization {
   google.protobuf.Timestamp created_at = 5;
   // What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by staff.
   repeated string capabilities = 6;
+  // Its UI's client at the sign-in service, which Cedana Cloud makes once the organization has a
+  // URL. Read only.
+  string sign_in_client_id = 7;
 }
 
 message Cluster {
