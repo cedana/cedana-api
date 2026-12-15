@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// Cedana Cloud: the one service every installation knows, at a fixed URL. It holds who the
+// organizations are and which clusters they enrolled. Nothing a cluster does locally waits for it.
+
+// What a signed-in member of an organization does. The caller is identified by a token from the
+// sign-in service; their organization is the one that token names.
+service Organizations {
+  rpc GetOrganization(GetOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {get: "/v1/organization"};
+  }
+  // Every cluster the organization enrolled, connected to its gateway now or not.
+  rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
+    option (google.api.http) = {get: "/v1/clusters"};
+  }
+  // Removes the cluster's enrollment. Its credential is not renewed again; it works locally as before.
+  rpc DeleteCluster(DeleteClusterRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{id}"};
+  }
+  // Makes a token to install one cluster with. It is shown once.
+  rpc CreateEnrollmentToken(CreateEnrollmentTokenRequest) returns (EnrollmentToken) {
+    option (google.api.http) = {
+      post: "/v1/enrollment-tokens"
+      body: "*"
+    };
+  }
+}
+
+// What a cluster's spoke does.
+service Enrollment {
+  // Trades an enrollment token for the cluster's credential. A cluster that enrolled before, with
+  // the same id and organization, gets a new credential.
+  rpc Enroll(EnrollRequest) returns (Credential) {
+    option (google.api.http) = {
+      post: "/v1/clusters:enroll"
+      body: "*"
+    };
+  }
+  // Trades the cluster's current credential, sent as the bearer token, for a later one.
+  rpc Renew(RenewRequest) returns (Credential) {
+    option (google.api.http) = {
+      post: "/v1/clusters:renew"
+      body: "*"
+    };
+  }
+}
+
+// What Cedana staff do, with the staff token.
+service Staff {
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations"};
+  }
+  // Creates the organization, or changes its name and gateway.
+  rpc PutOrganization(Organization) returns (Organization) {
+    option (google.api.http) = {
+      put: "/v1/staff/organizations/{id}"
+      body: "*"
+    };
+  }
+}
+
+message Organization {
+  string id = 1; // the organization's id in the sign-in service
+  string name = 2;
+  string gateway = 3; // host:port its clusters' spokes connect to
+  string url = 4; // where its people open the UI
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message Cluster {
+  string id = 1; // the cluster's own, as its spoke reports it
+  string organization_id = 2;
+  string name = 3;
+  string kind = 4; // kubernetes, slurm or standalone
+  string release = 5; // the Cedana release it last reported
+  google.protobuf.Timestamp enrolled_at = 6;
+  google.protobuf.Timestamp last_seen = 7; // when it last enrolled or renewed
+}
+
+message EnrollmentToken {
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// A cluster's credential: a token signed by Cedana Cloud that names the cluster and its
+// organization. The organization's gateway accepts it; the keys to check it with are published at
+// /.well-known/jwks.json.
+message Credential {
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  string organization_id = 3;
+  string gateway = 4; // empty when the organization has none
+}
+
+message GetOrganizationRequest {}
+
+message ListClustersRequest {}
+
+message ListClustersResponse {
+  repeated Cluster clusters = 1;
+}
+
+message DeleteClusterRequest {
+  string id = 1;
+}
+
+message CreateEnrollmentTokenRequest {}
+
+message EnrollRequest {
+  string enrollment_token = 1;
+  string cluster_id = 2;
+  string name = 3;
+  string kind = 4;
+  string release = 5;
+}
+
+message RenewRequest {
+  string release = 1;
+}
+
+message ListOrganizationsRequest {}
+
+message ListOrganizationsResponse {
+  repeated Organization organizations = 1;
+}
