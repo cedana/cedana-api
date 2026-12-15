@@ -46,6 +46,7 @@ message CheckpointWork {
   Workload workload = 3; // with only the execution to checkpoint, and only this node's tasks
   string storage = 4; // empty for the node's default
   map<string, string> options = 5;
+  bytes spec = 6; // the scheduler's own description of the execution, kept in the manifest to restore from
 }
 
 // Something to do in checkpoint storage, which the spoke reaches only through a node. Answered once,

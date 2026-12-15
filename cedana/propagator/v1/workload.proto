@@ -28,6 +28,7 @@ message Execution {
   repeated Task tasks = 5;
   string restored_from = 6; // checkpoint id, when this execution began as a restore
   string name = 7; // the scheduler's name for this run, e.g. the pod's name
+  string message = 8; // why it is pending or failed, in the scheduler's words
 }
 
 enum ExecutionState {
