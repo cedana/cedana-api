@@ -119,6 +119,31 @@ message DumpReq {
   string AsyncDir = 11; // where to stage dump when performing asynchronously
   optional bool GPUDelta = 12; // GPU delta (incremental) dump; unset = controller env default
   VerifyMode Verify = 13; // record digests of dumped state for verification on restore
+  map<string, string> Labels = 14; // the caller's own description of what is dumped, kept in the manifest as is
+}
+
+// Written beside every dump once its data is stored, as "<path>.manifest.json". A dump without one
+// is incomplete and is never restored from.
+message Manifest {
+  uint32 Version = 1; // of the manifest itself
+  string Name = 2;
+  string Path = 3; // of the dump
+  string Type = 4;
+  int64 CreatedAt = 5; // unix seconds
+  int64 Size = 6; // bytes, before compression
+  string Checksum = 7; // GPU state checksum, as in DumpResp
+  bool GPU = 8;
+  Writer Writer = 9;
+  map<string, string> Labels = 10; // from DumpReq
+}
+
+// Everything that wrote a dump, checked before a restore touches anything.
+message Writer {
+  string Cedana = 1;
+  map<string, string> Plugins = 2; // installed plugin name to version
+  string Kernel = 3;
+  string Arch = 4;
+  string GPUDriver = 5;
 }
 
 message DumpResp {
