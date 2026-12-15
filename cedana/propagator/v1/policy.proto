@@ -4,8 +4,9 @@ package propagator.v1;
 
 import "google/protobuf/duration.proto";
 
-// A policy lives on the cluster (a resource on Kubernetes, node config on SLURM and standalone). The
-// API reads and writes it there and keeps no copy.
+// A policy lives on the cluster (a policies.cedana.ai resource on Kubernetes, node config on SLURM
+// and standalone). The API reads and writes it there and keeps no copy. An operation names its
+// policy as "namespace/name", or "name" for a cluster-wide one.
 message Policy {
   string name = 1;
   string cluster_id = 2;
@@ -39,6 +40,7 @@ message MaintenanceWindow {
 }
 
 message Retention {
-  int32 keep_last = 1; // checkpoints kept per workload; 0 keeps all
+  // Both apply to the checkpoints this policy had written, per workload.
+  int32 keep_last = 1; // newest ready checkpoints kept; 0 keeps all
   google.protobuf.Duration max_age = 2;
 }

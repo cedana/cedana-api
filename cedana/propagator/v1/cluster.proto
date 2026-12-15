@@ -34,6 +34,7 @@ message Node {
   map<string, string> versions = 8; // cedana and each plugin, by name
   map<string, string> overrides = 9; // plugins pinned away from the release: name -> version
   map<string, string> labels = 10;
+  bool leaving = 11; // being drained or reclaimed: cordoned, or tainted for removal
 }
 
 message Gpu {
