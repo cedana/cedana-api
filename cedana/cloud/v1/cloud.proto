@@ -9,6 +9,29 @@ import "google/protobuf/timestamp.proto";
 // Cedana Cloud: the one service every installation knows, at a fixed URL. It holds who the
 // organizations are and which clusters they enrolled. Nothing a cluster does locally waits for it.
 
+// Signing in, for the UI's own sign-in page: the sign-in service holds the accounts and issues the
+// tokens, and none of its pages are shown. Called without a token.
+service SignIn {
+  // Checks a name and password for a sign-in the UI started, and answers where the browser goes
+  // next to finish it.
+  rpc SignIn(SignInRequest) returns (SignInResponse) {
+    option (google.api.http) = {
+      post: "/v1/sign-in"
+      body: "*"
+    };
+  }
+}
+
+message SignInRequest {
+  string request = 1; // the sign-in the UI started, as the sign-in service named it
+  string login_name = 2;
+  string password = 3;
+}
+
+message SignInResponse {
+  string callback_url = 1; // on the UI, carrying the code it exchanges for the person's token
+}
+
 // What a signed-in member of an organization does. The caller is identified by a token from the
 // sign-in service; their organization is the one that token names.
 service Organizations {

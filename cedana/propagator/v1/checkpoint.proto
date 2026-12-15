@@ -20,7 +20,8 @@ message Checkpoint {
   reserved 10;
   uint32 manifest_version = 11;
   string policy = 12; // the policy that had it written, as an operation names it; its retention applies
-  map<string, Fact> facts = 13; // what wrote it and what it was written on, from its manifests
+  reserved 13;
+  map<string, Part> parts = 15; // what it is made of, by component, from its manifests
   Deprecation deprecation = 14; // set when state is deprecated
 }
 
@@ -53,8 +54,17 @@ message TaskCheckpoint {
 }
 
 // Everything that wrote the checkpoint, checked before a restore touches anything.
-// One thing known about a checkpoint or a node, such as "cedana.version", "cpu.arch",
-// "gpu.driver.version" or "gpu.cuda.versions". Each component names and reports its own.
+// One component's part of a checkpoint ("cedana", "criu", "gpu", a plugin), or that component on
+// a node. A restore compares each part of the checkpoint with the same component on the node.
+message Part {
+  // What the part's data looks like, raised by its component only when older releases of it
+  // cannot read what it writes.
+  uint32 format = 1;
+  uint32 oldest_format = 2; // on a node: the oldest format the component there still reads
+  string version = 3; // the release of the component
+  map<string, Fact> facts = 4; // what else is known, such as "cpu.arch" or "driver.version"
+}
+
 message Fact {
   repeated string values = 1;
 }
@@ -67,7 +77,8 @@ message Deprecation {
 }
 
 // Whether a checkpoint can be restored, as each connected node judges it by the rules its release
-// ships with. A fact with no rule, or one a side does not report, never refuses a restore.
+// ships with. A fact with no rule, or one a side does not report, never refuses a restore. A
+// restore is refused by the API exactly when the node it would run on is not restorable here.
 message Compatibility {
   bool restorable = 1; // on at least one node
   reserved 2;

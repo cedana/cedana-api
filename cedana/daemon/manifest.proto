@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package daemon;
+
+// Written beside every dump once its data is stored, as "<path>.manifest.json". A dump without one
+// is incomplete and is never restored from.
+message Manifest {
+  uint32 Version = 1; // of this file's layout; raised only when an older release could not read it
+  string Name = 2;
+  string Path = 3; // of the dump
+  string Type = 4;
+  int64 CreatedAt = 5; // unix seconds
+  int64 Size = 6; // bytes, before compression
+  reserved 7, 8, 9, 11;
+  map<string, string> Labels = 10; // from DumpReq
+  Deprecation Deprecated = 12; // unset for a dump in use
+  // What the dump is made of, by the component that wrote each part: "cedana" (the dump itself and
+  // the machine it was taken on), "criu" (the process images), "gpu" (GPU state, when the processes
+  // used one), and each plugin that wrote or stored it. A restore compares every part with the
+  // same component on its own machine before it touches anything.
+  map<string, Part> Parts = 13;
+}
+
+// One component's part of a dump, or that component on a machine.
+message Part {
+  // What the part's data looks like. A component raises it only when it starts writing something
+  // its older releases cannot read, never just because it was released.
+  uint32 Format = 1;
+  // On a machine: the oldest format the component there still reads. Not set in a dump.
+  uint32 OldestFormat = 2;
+  string Version = 3; // the release of the component
+  // What else is known, by name: for "cedana" the "cpu.arch" and "kernel.release", for "gpu" the
+  // "driver.version", "cuda.versions", "checksum" of the state and the "parent" of a delta. A fact
+  // one side does not report is not compared.
+  map<string, Fact> Facts = 4;
+}
+
+message Fact {
+  repeated string Values = 1;
+}
+
+// A deprecated dump is kept and can still be restored by name, but nothing picks it by itself.
+message Deprecation {
+  int64 At = 1; // unix seconds
+  string By = 2;
+}

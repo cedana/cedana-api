@@ -28,7 +28,8 @@ message NodeMessage {
 message NodeHello {
   string node = 1;
   map<string, string> versions = 2; // cedana and each plugin, by name
-  map<string, Fact> facts = 3; // of this node, as its health check reports them
+  reserved 3;
+  map<string, Part> parts = 4; // the components on this node, as its health check reports them
 }
 
 // Something for the node to do. The node answers with NodeMessage.operation until it ends.

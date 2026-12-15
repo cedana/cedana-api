@@ -36,7 +36,8 @@ message Node {
   map<string, string> overrides = 9; // plugins pinned away from the release: name -> version
   map<string, string> labels = 10;
   bool leaving = 11; // being drained or reclaimed: cordoned, or tainted for removal
-  map<string, Fact> facts = 12; // what a checkpoint's facts are compared with to restore here
+  reserved 12;
+  map<string, Part> parts = 13; // the components here, as a checkpoint's parts are compared with them
 }
 
 message Gpu {
