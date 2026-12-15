@@ -152,7 +152,29 @@ service Staff {
   rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
     option (google.api.http) = {get: "/v1/staff/organizations"};
   }
-  // Creates the organization, or changes its name and gateway.
+  // Creates a customer: the organization in the sign-in service, with its first person, and here.
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations"
+      body: "*"
+    };
+  }
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/people"};
+  }
+  // Adds a person who can sign in to the organization.
+  rpc CreatePerson(CreatePersonRequest) returns (CreatePersonResponse) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}/people"
+      body: "person"
+    };
+  }
+  // Gives a person a new password, for one who lost theirs.
+  rpc ResetPassword(ResetPasswordRequest) returns (CreatePersonResponse) {
+    option (google.api.http) = {post: "/v1/staff/organizations/{organization_id}/people/{person_id}:resetPassword"};
+  }
+  // Changes the organization's name, gateway, URL and capabilities; creates it here when the
+  // sign-in service already has it.
   rpc PutOrganization(Organization) returns (Organization) {
     option (google.api.http) = {
       put: "/v1/staff/organizations/{id}"
@@ -361,4 +383,50 @@ message ReportedOperation {
 
 message ListStaffClustersRequest {
   string organization_id = 1;
+}
+
+// Someone who can sign in to an organization.
+message Person {
+  string id = 1; // set by the sign-in service
+  string username = 2; // what they sign in with; one of a kind across organizations
+  string email = 3;
+  string given_name = 4;
+  string family_name = 5;
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+  string gateway = 2;
+  string url = 3;
+  repeated string capabilities = 4;
+  Person admin = 5; // its first person
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+  Person admin = 2;
+  string password = 3; // the admin's first password, answered this once
+}
+
+message ListPeopleRequest {
+  string organization_id = 1;
+}
+
+message ListPeopleResponse {
+  repeated Person people = 1;
+}
+
+message CreatePersonRequest {
+  string organization_id = 1;
+  Person person = 2;
+}
+
+message CreatePersonResponse {
+  Person person = 1;
+  string password = 2; // answered this once
+}
+
+message ResetPasswordRequest {
+  string organization_id = 1;
+  string person_id = 2;
 }
