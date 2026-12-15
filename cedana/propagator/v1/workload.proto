@@ -27,6 +27,7 @@ message Execution {
   google.protobuf.Timestamp started_at = 4;
   repeated Task tasks = 5;
   string restored_from = 6; // checkpoint id, when this execution began as a restore
+  string name = 7; // the scheduler's name for this run, e.g. the pod's name
 }
 
 enum ExecutionState {
