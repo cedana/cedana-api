@@ -70,7 +70,7 @@ message ListModelsResponse {
 
 // cold: no replicas and no checkpoint, so the next start is a cold start.
 message Model {
-  string cluster_id = 1 [json_name = "clusterID"];
+  string cluster_id = 1;
   string key = 2; // namespace/name
   string name = 3;
   string namespace = 4;
@@ -115,7 +115,7 @@ message PDReady {
 // verified: restored and served at least once on this cluster.
 message ModelCheckpoint {
   string name = 1;
-  double size_gb = 2 [json_name = "sizeGB"];
+  double size_gb = 2;
   google.protobuf.Timestamp created_at = 3;
   bool verified = 4;
 }

@@ -81,7 +81,7 @@ message Request {
   string id = 2;
   string logical_model = 3;
   string model = 4; // what served it: namespace/name or provider:<name>/<model>; empty when rejected
-  string key_id = 5 [json_name = "keyID"];
+  string key_id = 5;
   string consumer = 6;
   string contract = 7;
   string path = 8;
@@ -95,7 +95,7 @@ message Request {
   double ttft_ms = 16; // 0 unless streamed
   double tpot_ms = 17;
   double queue_ms = 18;
-  double cost_usd = 19 [json_name = "costUSD"];
+  double cost_usd = 19;
   string reason = 20;
   repeated Dropped dropped = 21;
   bool captured = 22; // GetTrace has its call
@@ -127,7 +127,7 @@ message ListTracesResponse {
 message Trace {
   string id = 1;
   google.protobuf.Timestamp at = 2;
-  string session_id = 3 [json_name = "sessionID"];
+  string session_id = 3;
   string namespace = 4;
   string consumer = 5;
   string alias = 6;
@@ -199,9 +199,9 @@ message Showback {
   double requests = 4;
   double tokens = 5;
   double provider_tokens = 6;
-  double provider_usd = 7 [json_name = "providerUSD"];
+  double provider_usd = 7;
   double gpu_hours = 8;
-  double gpu_usd = 9 [json_name = "gpuUSD"];
+  double gpu_usd = 9;
 }
 
 message GetTokenUsageResponse {
@@ -257,7 +257,7 @@ message EngineSample {
   google.protobuf.Timestamp t = 1;
   string model = 2;
   google.protobuf.DoubleValue gpu_util = 3; // %, mean over the model's GPUs
-  google.protobuf.DoubleValue gpu_mem_mib = 4 [json_name = "gpuMemMiB"]; // summed over its GPUs
+  google.protobuf.DoubleValue gpu_mem_mib = 4; // summed over its GPUs
   google.protobuf.DoubleValue running = 5;
   google.protobuf.DoubleValue queued = 6;
   google.protobuf.DoubleValue kv_usage = 7; // 0-1

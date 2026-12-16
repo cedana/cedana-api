@@ -50,7 +50,7 @@ message ListGPUsResponse {
 }
 
 message GPU {
-  string cluster_id = 1 [json_name = "clusterID"];
+  string cluster_id = 1;
   string node = 2;
   int32 index = 3;
   string product = 4;
@@ -75,11 +75,11 @@ message ListGPUNodesResponse {
 }
 
 message GPUNode {
-  string cluster_id = 1 [json_name = "clusterID"];
+  string cluster_id = 1;
   string name = 2;
   string product = 3;
   int32 gpus = 4;
-  double gpu_memory_mb = 5 [json_name = "gpuMemoryMB"]; // per GPU; 0 if unknown
+  double gpu_memory_mb = 5; // per GPU; 0 if unknown
   double disk_bytes = 6; // the kubelet's filesystem, where node-local checkpoints land
   // cedana.ai/ready label set, and the node ready and schedulable.
   bool ready = 7;
@@ -97,7 +97,7 @@ message InfraNode {
   string product = 2; // empty without GPUs
   double gpus = 3;
   double gpus_used = 4;
-  double gpu_memory_mb = 5 [json_name = "gpuMemoryMB"];
+  double gpu_memory_mb = 5;
   double cpu_milli = 6;
   double memory_bytes = 7;
   double disk_bytes = 8;
@@ -135,7 +135,7 @@ message ListDecisionsResponse {
 }
 
 message Decision {
-  string cluster_id = 1 [json_name = "clusterID"];
+  string cluster_id = 1;
   google.protobuf.Timestamp time = 2;
   string namespace = 3;
   string model = 4; // name; its key is namespace/model
@@ -153,7 +153,7 @@ message ListMintsResponse {
 
 // One checkpoint Token Factory asked for.
 message Mint {
-  string cluster_id = 1 [json_name = "clusterID"];
+  string cluster_id = 1;
   string action = 2;
   string model = 3; // namespace/name
   string name = 4;
@@ -162,7 +162,7 @@ message Mint {
   string status = 7; // queued, pending, ready, failed, unusable
   string path = 8; // the spoke's checkpoint id
   string checksum = 9;
-  double size_gb = 10 [json_name = "sizeGB"];
+  double size_gb = 10;
   string error = 11;
   bool verified = 12;
   google.protobuf.Timestamp created_at = 13;

@@ -68,7 +68,7 @@ message ListContractsResponse {
 }
 
 message Contract {
-  string cluster_id = 1 [json_name = "clusterID"];
+  string cluster_id = 1;
   string namespace = 2;
   string name = 3;
   // The Contract's spec, as its resource has it.
@@ -190,7 +190,7 @@ message SimDecision {
 message DecisionInputs {
   int32 demand = 1;
   double idle_seconds = 2;
-  int32 free_gpus = 3 [json_name = "freeGPUs"];
+  int32 free_gpus = 3;
 }
 
 message ListRoutesResponse {

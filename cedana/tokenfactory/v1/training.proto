@@ -73,7 +73,7 @@ message LineageCheckpoint {
   string pod = 3; // namespace/name it was taken from
   string node = 4;
   string status = 5;
-  double size_gb = 6 [json_name = "sizeGB"];
+  double size_gb = 6;
   double dump_seconds = 7;
   string error = 8;
   map<string, string> labels = 9;
