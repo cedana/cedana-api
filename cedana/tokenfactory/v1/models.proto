@@ -1,0 +1,243 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "tokenfactory/v1/common.proto";
+
+// The models a cluster serves, and what can be deployed. Reads need list on models.cedana.ai;
+// changes need the verb they make on models in the model's namespace.
+service Models {
+  rpc ListModels(ClusterRequest) returns (ListModelsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/models"};
+  }
+  // Creates a Model; with start, starts it once so it mints its checkpoint, after which it stops
+  // when idle.
+  rpc CreateModel(CreateModelRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/namespaces/{namespace}/models/{name}"
+      body: "*"
+    };
+  }
+  // Its workers and checkpoint name go with it.
+  rpc DeleteModel(ObjectRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/models/{name}"};
+  }
+  // Starts a parked model, as a request for it would.
+  rpc WakeModel(ObjectRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/namespaces/{namespace}/models/{name}:wake"};
+  }
+  // Parks the model now, as if it had sat idle past its contract's limit; traffic wakes it again.
+  rpc ParkModel(ObjectRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/namespaces/{namespace}/models/{name}:park"};
+  }
+  // Drops the model's checkpoint and asks for a replica, which checkpoints again.
+  rpc RemintModel(ObjectRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/namespaces/{namespace}/models/{name}:remint"};
+  }
+  // Streams a reply from the model through Switchyard. Needs create on models/chat.
+  rpc Chat(ChatRequest) returns (stream ChatChunk) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/namespaces/{namespace}/models/{name}:chat"
+      body: "*"
+    };
+  }
+  // What each model and provider can serve, and the aliases that reach them.
+  rpc GetCatalog(ClusterRequest) returns (Catalog) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/catalog"};
+  }
+  // Text-generation repos on the Hugging Face hub matching the query, most downloaded first.
+  rpc SearchHub(SearchHubRequest) returns (SearchHubResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/hub/models"};
+  }
+  // The commit a branch or tag points at, and the weights there.
+  rpc ResolveHub(ResolveHubRequest) returns (Resolved) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/hub/resolve"};
+  }
+  // Switchyard's OpenAI-compatible endpoint, as callers reach it, and install-time settings.
+  rpc GetGateway(ClusterRequest) returns (Gateway) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/gateway"};
+  }
+}
+
+message ListModelsResponse {
+  repeated Model models = 1;
+}
+
+// cold: no replicas and no checkpoint, so the next start is a cold start.
+message Model {
+  string cluster_id = 1 [json_name = "clusterID"];
+  string key = 2; // namespace/name
+  string name = 3;
+  string namespace = 4;
+  // The name callers send; Switchyard routes it across every model serving it.
+  string logical = 5;
+  map<string, string> labels = 6;
+  string repo = 7;
+  string revision = 8;
+  string engine = 9; // sglang, vllm
+  int32 gpus = 10; // per replica: both pods of a P/D pair
+  bool pd = 11;
+  PDReady pd_ready = 12;
+  string state = 13; // serving, draining, waking, starting, parked, cold, denied
+  int32 replicas = 14;
+  int32 ready_replicas = 15;
+  string contract = 16; // the first contract serving it
+  int32 priority = 17;
+  string hold = 18; // the trigger holding it up now
+  double req_per_min = 19;
+  int32 queued = 20;
+  google.protobuf.Timestamp last_request_at = 21;
+  google.protobuf.Timestamp state_since = 22; // when the current state began
+  google.protobuf.DoubleValue wake_p50 = 23;
+  google.protobuf.DoubleValue cold_p50 = 24;
+  google.protobuf.DoubleValue ttft_warm_ms = 25;
+  google.protobuf.DoubleValue ttft_wake_ms = 26;
+  ModelCheckpoint checkpoint = 27;
+  // What the current spec checkpoints under; checkpoints of other names are older specs.
+  string checkpoint_name = 28;
+  // State over the last 24 hours, oldest first.
+  repeated TimelineSegment timeline = 29;
+  repeated Start starts = 30;
+  string trained_by = 31; // namespace/run whose weights it serves
+  string trained_step = 32;
+}
+
+message PDReady {
+  int32 prefill = 1;
+  int32 decode = 2;
+}
+
+// verified: restored and served at least once on this cluster.
+message ModelCheckpoint {
+  string name = 1;
+  double size_gb = 2 [json_name = "sizeGB"];
+  google.protobuf.Timestamp created_at = 3;
+  bool verified = 4;
+}
+
+message TimelineSegment {
+  string state = 1;
+  int32 minutes = 2;
+}
+
+message CreateModelRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+  // The Model's spec, as its resource takes it.
+  google.protobuf.Struct spec = 4;
+  // Only cedana.ai/trained-by and cedana.ai/trained-step.
+  map<string, string> annotations = 5;
+  bool start = 6;
+}
+
+message ChatRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+  repeated ChatMessage messages = 4;
+}
+
+message ChatMessage {
+  string role = 1; // user, assistant
+  string content = 2;
+}
+
+// One event of Switchyard's stream: an OpenAI chat completion chunk, or its error.
+message ChatChunk {
+  google.protobuf.Struct event = 1;
+}
+
+message Catalog {
+  repeated CatalogModel models = 1;
+  repeated Provider providers = 2;
+  repeated Route routes = 3;
+}
+
+message CatalogModel {
+  string model = 1; // namespace/name
+  string repo = 2;
+  string revision = 3;
+  string engine = 4;
+  int32 gpus = 5;
+  bool pd = 6;
+  int32 context_length = 7; // 0 while unknown
+  string state = 8;
+  int32 ready = 9;
+  bool checkpointed = 10;
+  Speeds speeds = 11; // last 24 hours
+  repeated string aliases = 12;
+}
+
+// An outside provider Switchyard can send requests to.
+message Provider {
+  string name = 1;
+  // The Provider's spec, as its resource has it: data classes and prices.
+  google.protobuf.Struct spec = 2;
+}
+
+// How an alias is served, from the first contract that names it.
+message Route {
+  string namespace = 1;
+  string contract = 2;
+  string alias = 3;
+  repeated string consumers = 4; // empty: any caller
+  ServeProvider provider = 5;
+  repeated ModelShare shares = 6;
+  string fallback = 7; // provider, queue, degrade
+  string degrade = 8;
+  string caller = 9; // one consumer's route, which its callers take before the alias's
+  bool capture = 10;
+  bool capture_restricted = 11;
+}
+
+message ServeProvider {
+  string name = 1;
+  string model = 2;
+}
+
+message ModelShare {
+  string name = 1;
+  int32 share = 2; // percent; without a provider, a relative weight
+}
+
+message SearchHubRequest {
+  string cluster = 1;
+  string q = 2;
+}
+
+message SearchHubResponse {
+  repeated HubModel models = 1;
+}
+
+message HubModel {
+  string id = 1;
+  double downloads = 2;
+  google.protobuf.Value gated = 3; // false, or "auto" or "manual"
+}
+
+message ResolveHubRequest {
+  string cluster = 1;
+  string repo = 2; // owner/name
+  string revision = 3; // a branch, tag or commit; main when empty
+}
+
+message Resolved {
+  string repo = 1;
+  string revision = 2; // the 40-character commit
+  bool gated = 3;
+  // Weights by dtype (BF16, F8_E4M3, ...), in parameters; empty when the repo has no safetensors.
+  map<string, double> parameters = 4;
+  int32 context_length = 5;
+}
+
+message Gateway {
+  string endpoint = 1; // OpenAI-compatible base, ending in /v1
+  bool public_gateway = 2; // reachable from outside the cluster
+  double gpu_hour_price = 3; // USD, for show-back
+}

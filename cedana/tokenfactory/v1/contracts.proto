@@ -1,0 +1,234 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "tokenfactory/v1/common.proto";
+import "tokenfactory/v1/models.proto";
+
+// Contracts: for a scope of consumers and aliases, what serves them, how fast and within what
+// budget. The spoke derives replicas, parking and routes from them. Reads need list on
+// models.cedana.ai; changes need the verbs they make on contracts or rollouts in the namespace.
+service Contracts {
+  // Per namespace, in the order requests try them.
+  rpc ListContracts(ClusterRequest) returns (ListContractsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/contracts"};
+  }
+  // Makes the namespace's contracts exactly the program's, in its order. Needs create, update and
+  // delete on contracts as the program does each.
+  rpc ApplyContracts(ContractProgram) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      put: "/v1/clusters/{cluster}/namespaces/{namespace}/contracts"
+      body: "*"
+    };
+  }
+  // The models whose settings a program would change.
+  rpc PreviewContracts(ContractProgram) returns (PreviewContractsResponse) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/contracts:preview"
+      body: "*"
+    };
+  }
+  // A load run under the live contracts and, when the request carries a program, under it too.
+  rpc SimulateContracts(SimulateRequest) returns (SimulateResponse) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/contracts:simulate"
+      body: "*"
+    };
+  }
+  // How each alias is served.
+  rpc ListRoutes(ClusterRequest) returns (ListRoutesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/routes"};
+  }
+  // What each contract's requests actually did.
+  rpc ListContractStats(WindowRequest) returns (ListContractStatsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/contracts:stats"};
+  }
+  // A contract's share moving from one model to another in steps, newest first.
+  rpc ListRollouts(ClusterRequest) returns (ListRolloutsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/rollouts"};
+  }
+  rpc CreateRollout(CreateRolloutRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/namespaces/{namespace}/rollouts/{name}"
+      body: "*"
+    };
+  }
+  // Stops a rollout where it is; the contract keeps its current shares.
+  rpc DeleteRollout(ObjectRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/rollouts/{name}"};
+  }
+}
+
+message ListContractsResponse {
+  repeated Contract contracts = 1;
+}
+
+message Contract {
+  string cluster_id = 1 [json_name = "clusterID"];
+  string namespace = 2;
+  string name = 3;
+  // The Contract's spec, as its resource has it.
+  google.protobuf.Struct spec = 4;
+  // The editor sends it back, so a concurrent change fails instead of being overwritten.
+  string resource_version = 5;
+  // Model keys it is the first match for.
+  repeated string models = 6;
+  double provider_spend = 7; // USD since UTC midnight
+}
+
+// One namespace's contracts, first tried first: a contract's order comes from its position.
+message ContractProgram {
+  string cluster = 1;
+  string namespace = 2;
+  repeated ProgramContract contracts = 3;
+  // Name -> resourceVersion of the live contracts the editor started from.
+  map<string, string> base = 4;
+}
+
+message ProgramContract {
+  string name = 1;
+  google.protobuf.Struct spec = 2;
+  // Version the editor started from; a contract changed since fails with a conflict.
+  string resource_version = 3;
+}
+
+message PreviewContractsResponse {
+  repeated PreviewRow models = 1;
+}
+
+message PreviewRow {
+  string key = 1;
+  Settings before = 2;
+  Settings after = 3;
+  int32 stops = 4; // running replicas the program's GPU caps would stop
+}
+
+// What the planner holds a model to.
+message Settings {
+  int32 min_replicas = 1;
+  int32 max_replicas = 2;
+  int32 target_concurrency = 3;
+  int32 max_queue_depth = 4;
+  int32 idle_seconds = 5; // 0 never parks
+  int32 priority = 6;
+  string contract = 7; // the first contract serving the model; empty when only defaults apply
+  string hold = 8; // the trigger holding the model up now
+  bool preempt_busy = 9;
+  int32 drain_seconds = 10;
+  int32 cooldown_seconds = 11;
+  int32 max_swaps_per_hour = 12;
+}
+
+message SimulateRequest {
+  string cluster = 1;
+  // The namespace whose contracts the draft replaces; empty to run the live contracts only.
+  string namespace = 2;
+  repeated ProgramContract contracts = 3;
+  // Requests per minute per alias, one value per step.
+  map<string, Series> load = 4;
+  double step_seconds = 5;
+  double service_seconds = 6;
+}
+
+message Series {
+  repeated double values = 1;
+}
+
+message SimulateResponse {
+  SimResult live = 1;
+  SimResult draft = 2;
+}
+
+message SimResult {
+  double step_seconds = 1;
+  repeated SimModel models = 2;
+  repeated SimRoute routes = 3;
+  repeated int32 gpus = 4; // held by models, per step
+  int32 capacity = 5;
+  double gpu_seconds = 6;
+  repeated SimDecision decisions = 7;
+}
+
+message SimModel {
+  string key = 1;
+  string logical = 2;
+  string contract = 3;
+  double start_seconds = 4;
+  repeated int32 replicas = 5; // planned, starting ones included
+  repeated int32 ready = 6;
+}
+
+message SimRoute {
+  string logical = 1;
+  repeated double arrivals = 2; // callers' requests per step
+  repeated double local = 3; // requests its models took per step
+  repeated double to_provider = 4;
+  double fallback = 5;
+  repeated double queued = 6; // waiting at the end of each step
+  repeated double dropped = 7; // queue full or timed out, per step
+  double requests = 8;
+  double wait_seconds = 9;
+  double max_wait_seconds = 10;
+  double over_seconds = 11;
+}
+
+message SimDecision {
+  double seconds = 1;
+  string model = 2;
+  string action = 3;
+  int32 from = 4;
+  int32 to = 5;
+  string contract = 6;
+  string reason = 7;
+  DecisionInputs inputs = 8;
+}
+
+message DecisionInputs {
+  int32 demand = 1;
+  double idle_seconds = 2;
+  int32 free_gpus = 3 [json_name = "freeGPUs"];
+}
+
+message ListRoutesResponse {
+  repeated string providers = 1; // llm clients Switchyard is configured with
+  repeated Route routes = 2;
+}
+
+message ListContractStatsResponse {
+  repeated ContractStats contracts = 1;
+}
+
+message ContractStats {
+  string contract = 1; // namespace/name; empty for aliases no contract serves
+  double requests = 2;
+  map<string, double> paths = 3; // warm, wake, provider, fallback, degraded, failover, rejected
+  map<string, double> served = 4; // target -> requests: the actual split
+  map<string, double> rejected = 5; // reason code -> requests
+  Waits waits = 6;
+  Speeds speeds = 7; // streamed requests
+  map<string, Speeds> targets = 8;
+}
+
+message ListRolloutsResponse {
+  repeated Rollout rollouts = 1;
+}
+
+message Rollout {
+  string namespace = 1;
+  string name = 2;
+  google.protobuf.Timestamp created = 3;
+  // The Rollout's spec and status, as its resource has them.
+  google.protobuf.Struct spec = 4;
+  google.protobuf.Struct status = 5;
+}
+
+message CreateRolloutRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+  google.protobuf.Struct spec = 4;
+}
