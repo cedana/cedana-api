@@ -17,8 +17,8 @@ message Checkpoint {
   CheckpointState state = 7;
   google.protobuf.Timestamp created_at = 8;
   int64 size_bytes = 9;
-  reserved 10;
-  uint32 manifest_version = 11;
+  reserved 10, 11;
+  reserved "manifest_version";
   string policy = 12; // the policy that had it written, as an operation names it; its retention applies
   reserved 13;
   map<string, Part> parts = 15; // what it is made of, by component, from its manifests
@@ -57,11 +57,13 @@ message TaskCheckpoint {
 // One component's part of a checkpoint ("cedana", "criu", "gpu", a plugin), or that component on
 // a node. A restore compares each part of the checkpoint with the same component on the node.
 message Part {
-  // What the part's data looks like, raised by its component only when older releases of it
-  // cannot read what it writes.
+  // What the part's data looks like, declared by the component itself and raised only when older
+  // releases of it cannot read what it writes. A node restores a part whose format is its own or
+  // up to 4 before it; 0 is not compared.
   uint32 format = 1;
-  uint32 oldest_format = 2; // on a node: the oldest format the component there still reads
-  string version = 3; // the release of the component
+  reserved 2;
+  reserved "oldest_format";
+  string version = 3; // the release of the component, shown only
   map<string, Fact> facts = 4; // what else is known, such as "cpu.arch" or "driver.version"
 }
 

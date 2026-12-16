@@ -5,7 +5,8 @@ package daemon;
 // Written beside every dump once its data is stored, as "<path>.manifest.json". A dump without one
 // is incomplete and is never restored from.
 message Manifest {
-  uint32 Version = 1; // of this file's layout; raised only when an older release could not read it
+  reserved 1; // Version: the file's layout is part of the "cedana" part's format
+  reserved "Version";
   string Name = 2;
   string Path = 3; // of the dump
   string Type = 4;
@@ -23,12 +24,13 @@ message Manifest {
 
 // One component's part of a dump, or that component on a machine.
 message Part {
-  // What the part's data looks like. A component raises it only when it starts writing something
-  // its older releases cannot read, never just because it was released.
+  // What the part's data looks like, declared by the component itself and raised only when it
+  // starts writing something its older releases cannot read, never just because it was released.
+  // A machine restores a part whose format is its own or up to 4 before it; 0 is not compared.
   uint32 Format = 1;
-  // On a machine: the oldest format the component there still reads. Not set in a dump.
-  uint32 OldestFormat = 2;
-  string Version = 3; // the release of the component
+  reserved 2;
+  reserved "OldestFormat";
+  string Version = 3; // the release of the component, shown only
   // What else is known, by name: for "cedana" the "cpu.arch" and "kernel.release", for "gpu" the
   // "driver.version", "cuda.versions", "checksum" of the state and the "parent" of a delta. A fact
   // one side does not report is not compared.
