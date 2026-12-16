@@ -17,6 +17,8 @@ message Runc {
   bool NoSubreaper = 12;
   int32 PreserveFDs = 13;
   string NetnsEth0IPv4Addr = 14;
+  // Only create the container (as the runtime's create), leaving it to be started by its start.
+  bool NoStart = 15;
 }
 
 message QueryReq {
