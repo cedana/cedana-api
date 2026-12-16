@@ -49,6 +49,7 @@ enum Trigger {
   TRIGGER_PREEMPTION = 3;
   TRIGGER_MAINTENANCE = 4;
   TRIGGER_DECLARATIVE = 5; // a new execution carrying a checkpoint name
+  TRIGGER_TOKEN_FACTORY = 6; // Token Factory, minting the checkpoint a model wakes from
 }
 
 enum FailureReason {
