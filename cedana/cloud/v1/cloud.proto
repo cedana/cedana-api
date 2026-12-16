@@ -198,6 +198,15 @@ service Staff {
   rpc ListStaffClusters(ListStaffClustersRequest) returns (ListClustersResponse) {
     option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/clusters"};
   }
+  // A short-lived token for one of Cedana's staff to read the organization's clusters through its
+  // gateway: they act there as the support group, which each cluster binds to the viewer role
+  // unless its admins removed that, and only in clusters that allow remote access.
+  rpc CreateSupportToken(CreateSupportTokenRequest) returns (SupportToken) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}:supportToken"
+      body: "*"
+    };
+  }
   rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
     option (google.api.http) = {get: "/v1/staff/organizations"};
   }
@@ -533,6 +542,17 @@ message ReportedOperation {
 
 message ListStaffClustersRequest {
   string organization_id = 1;
+}
+
+message CreateSupportTokenRequest {
+  string organization_id = 1;
+  // Who it is for, as the clusters show and audit them: a staff member's email or login.
+  string staff = 2;
+}
+
+message SupportToken {
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
 }
 
 // Someone who can sign in to an organization.
