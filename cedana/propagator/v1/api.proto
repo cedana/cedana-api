@@ -190,7 +190,7 @@ message GetAccessRequest {
 message Access {
   string user = 1;
   repeated string groups = 2;
-  repeated string permissions = 3; // "<verb> <resource>", e.g. "create checkpoints"
+  repeated string permissions = 3; // "<verb> <resource>[/<subresource>]", e.g. "create checkpoints", "create models/chat"
 }
 
 message ListWorkloadsRequest {
