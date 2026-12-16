@@ -330,7 +330,7 @@ message ListLogsRequest {
   google.protobuf.Timestamp end_time = 5;
   Severity min_severity = 6;
   string contains = 7; // in the body, ignoring case
-  int32 page_size = 8; // 100 when unset, at most 1000
+  int32 page_size = 8; // 100 when unset or over 500
   string page_token = 9;
 }
 
@@ -347,7 +347,7 @@ message ListSpansRequest {
   // Spans that overlap the time from start to end; either may be unset.
   google.protobuf.Timestamp start_time = 4;
   google.protobuf.Timestamp end_time = 5;
-  int32 page_size = 6; // 1000 when unset, at most 10000
+  int32 page_size = 6; // 1000 when unset or over 10000
   string page_token = 7;
 }
 
