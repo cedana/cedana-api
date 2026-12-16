@@ -112,6 +112,33 @@ service Storage {
   rpc ListFiles(FileRequest) returns (ListFilesResponse) {
     option (google.api.http) = {get: "/v1/storage/files"};
   }
+  // A file too big for one PUT (over 5 GB) is sent in parts: the upload is started, each part
+  // PUT to its own URL, and the upload completed with the parts' ETags, or aborted.
+  rpc StartMultipartUpload(FileRequest) returns (MultipartUpload) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:startMultipart"
+      body: "*"
+    };
+  }
+  // Where to PUT one part, for a short while.
+  rpc CreatePartUpload(PartRequest) returns (FileURL) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:uploadPart"
+      body: "*"
+    };
+  }
+  rpc CompleteMultipartUpload(CompleteMultipartRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:completeMultipart"
+      body: "*"
+    };
+  }
+  rpc AbortMultipartUpload(MultipartUpload) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:abortMultipart"
+      body: "*"
+    };
+  }
 }
 
 // What a cluster tells Cedana about itself, with its credential. Sending is never waited for by
@@ -324,6 +351,29 @@ message FileURL {
 
 message ListFilesResponse {
   repeated string names = 1;
+}
+
+message MultipartUpload {
+  string path = 1;
+  string upload_id = 2;
+}
+
+message PartRequest {
+  string path = 1;
+  string upload_id = 2;
+  int32 part_number = 3; // 1 to 10000
+}
+
+message CompleteMultipartRequest {
+  string path = 1;
+  string upload_id = 2;
+  // Every part, in order.
+  repeated CompletedPart parts = 3;
+}
+
+message CompletedPart {
+  int32 number = 1;
+  string etag = 2;
 }
 
 message ReportRequest {
