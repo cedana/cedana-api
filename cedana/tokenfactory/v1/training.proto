@@ -8,7 +8,7 @@ import "google/protobuf/timestamp.proto";
 import "tokenfactory/v1/common.proto";
 
 // Training: runs are whatever labels checkpoints and forks with cedana.ai/run, or reports metrics
-// and weights under a run name; Trainers serve the Tinker API. Reads need list on
+// and weights under a run name; a run is its namespace and name. Trainers serve the Tinker API. Reads need list on
 // models.cedana.ai; reporting needs create on checkpoints.cedana.ai in the run's namespace.
 service Training {
   rpc ListRuns(ClusterRequest) returns (ListRunsResponse) {
@@ -16,7 +16,7 @@ service Training {
   }
   // The run's checkpoints, the pods started from each, and what its loop reported.
   rpc GetLineage(GetLineageRequest) returns (Lineage) {
-    option (google.api.http) = {get: "/v1/clusters/{cluster}/runs/{run}/lineage"};
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/lineage"};
   }
   // One step's metrics, for the run or one of its pods.
   rpc ReportRunMetrics(ReportRunMetricsRequest) returns (google.protobuf.Empty) {
@@ -57,7 +57,8 @@ message Run {
 
 message GetLineageRequest {
   string cluster = 1;
-  string run = 2;
+  string namespace = 2;
+  string run = 3;
 }
 
 message Lineage {
