@@ -149,6 +149,14 @@ service Staff {
   rpc ListUsageHours(ListUsageHoursRequest) returns (ListUsageHoursResponse) {
     option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/usage-hours"};
   }
+  // Sets whether the organization's agreement is active or ended: staff, and cedana-aws for AWS
+  // Marketplace customers.
+  rpc SetEntitlement(SetEntitlementRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}:setEntitlement"
+      body: "*"
+    };
+  }
   // Takes in the usage an airgapped cluster exported, checked like reported hours. The first
   // export of a cluster names its usage key; later ones must be signed with it.
   rpc ImportUsage(ImportUsageRequest) returns (ImportUsageResponse) {
@@ -208,8 +216,7 @@ message Organization {
   // Its UI's client at the sign-in service, which Cedana Cloud makes once the organization has a
   // URL. Read only.
   string sign_in_client_id = 7;
-  // active, or ended once its agreement ends (set by staff, and by cedana-aws for AWS
-  // Marketplace customers).
+  // active, or ended once its agreement ends. Read only: see SetEntitlement.
   string entitlement = 8;
 }
 
@@ -443,6 +450,11 @@ message UsageExport {
   bytes usage_key = 2;
   repeated SignedUsageHour hours = 3;
   google.protobuf.Timestamp exported_at = 4;
+}
+
+message SetEntitlementRequest {
+  string organization_id = 1;
+  string state = 2; // active or ended
 }
 
 message ImportUsageRequest {
