@@ -6,6 +6,7 @@ import "propagator/v1/checkpoint.proto";
 import "propagator/v1/cluster.proto";
 import "propagator/v1/operation.proto";
 import "propagator/v1/policy.proto";
+import "propagator/v1/telemetry.proto";
 import "propagator/v1/workload.proto";
 import "cloud/v1/cloud.proto";
 import "google/api/annotations.proto";
@@ -142,6 +143,18 @@ service Usage {
   // get usage: the signed hours as a file, for a cluster that can't report to send to Cedana
   rpc ExportUsage(ExportUsageRequest) returns (cloud.v1.UsageExport) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/usage:export"};
+  }
+}
+
+// Cedana's logs and traces from the cluster's nodes, kept in the spoke.
+service Telemetry {
+  // list logs
+  rpc ListLogs(ListLogsRequest) returns (ListLogsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/logs"};
+  }
+  // list logs. The spans of an operation or a trace.
+  rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/spans"};
   }
 }
 
@@ -306,4 +319,39 @@ message DeletePolicyRequest {
   string cluster = 1;
   string name = 2;
   string namespace = 3;
+}
+
+message ListLogsRequest {
+  string cluster = 1;
+  string operation_id = 2;
+  string node = 3;
+  // Records from start up to, not including, end; either may be unset.
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  Severity min_severity = 6;
+  string contains = 7; // in the body, ignoring case
+  int32 page_size = 8; // 100 when unset, at most 1000
+  string page_token = 9;
+}
+
+message ListLogsResponse {
+  repeated LogRecord records = 1; // newest first
+  string next_page_token = 2;
+}
+
+message ListSpansRequest {
+  string cluster = 1;
+  // One of the two. An operation's spans are those that name it, with every span of their traces.
+  string operation_id = 2;
+  string trace_id = 3;
+  // Spans that overlap the time from start to end; either may be unset.
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  int32 page_size = 6; // 1000 when unset, at most 10000
+  string page_token = 7;
+}
+
+message ListSpansResponse {
+  repeated Span spans = 1; // by start, earliest first
+  string next_page_token = 2;
 }
