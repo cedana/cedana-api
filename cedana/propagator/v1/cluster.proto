@@ -22,6 +22,10 @@ message Cluster {
   bool connected = 5; // gateway only: the spoke is connected now
   google.protobuf.Timestamp last_seen = 6;
   repeated string capabilities = 7; // installed and entitled, e.g. "gpu", "token-factory"
+  // active or ended, as Cedana Cloud last said (empty if it never has), and when it said so.
+  // Ended stops new deployments and scale-ups only.
+  string entitlement = 8;
+  google.protobuf.Timestamp entitlement_as_of = 9;
 }
 
 message Node {
@@ -38,6 +42,7 @@ message Node {
   bool leaving = 11; // being drained or reclaimed: cordoned, or tainted for removal
   reserved 12;
   map<string, Part> parts = 13; // the components here, as a checkpoint's parts are compared with them
+  bool up = 14; // its scheduler counts it as up (Kubernetes: the Ready condition)
 }
 
 message Gpu {

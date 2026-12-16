@@ -7,8 +7,10 @@ import "propagator/v1/cluster.proto";
 import "propagator/v1/operation.proto";
 import "propagator/v1/policy.proto";
 import "propagator/v1/workload.proto";
+import "cloud/v1/cloud.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
 
 // The Cedana API. Every spoke serves it for its own cluster, and a gateway serves it for every
 // cluster connected to it, by forwarding each call to that cluster's spoke. Answers come from the
@@ -129,6 +131,37 @@ service Policies {
   rpc DeletePolicy(DeletePolicyRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/policies/{name}"};
   }
+}
+
+// What the cluster is billed by, kept in its spoke for 400 days (a closed hour never changes).
+service Usage {
+  // get usage
+  rpc ListUsageHours(ListUsageHoursRequest) returns (ListUsageHoursResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/usage"};
+  }
+  // get usage: the signed hours as a file, for a cluster that can't report to send to Cedana
+  rpc ExportUsage(ExportUsageRequest) returns (cloud.v1.UsageExport) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/usage:export"};
+  }
+}
+
+message ListUsageHoursRequest {
+  string cluster = 1;
+  google.protobuf.Timestamp since = 2; // 30 days ago when unset
+}
+
+message ListUsageHoursResponse {
+  repeated UsageHour hours = 1; // oldest first
+}
+
+message UsageHour {
+  cloud.v1.UsageHour hour = 1;
+  bool reported = 2; // Cedana Cloud has it
+}
+
+message ExportUsageRequest {
+  string cluster = 1;
+  google.protobuf.Timestamp since = 2; // every hour kept when unset
 }
 
 message ListClustersRequest {}
