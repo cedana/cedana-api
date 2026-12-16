@@ -22,7 +22,14 @@ message NodeMessage {
     Operation operation = 2;
     Checkpoint checkpoint = 3; // the manifest of a checkpoint this node finished writing
     StorageResult storage = 4; // the answer to Work.storage
+    Checkpointable checkpointable = 5;
   }
+}
+
+// The workloads on this node it can checkpoint, where the node is what knows: on SLURM, the jobs
+// submitted with --cedana. Sent whole, after the hello and whenever it changes.
+message Checkpointable {
+  repeated string workload_ids = 1;
 }
 
 message NodeHello {
