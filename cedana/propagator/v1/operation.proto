@@ -63,6 +63,9 @@ enum FailureReason {
   FAILURE_REASON_NODE_LOCAL = 8; // the checkpoint is on another node's disk
   FAILURE_REASON_NOT_ENTITLED = 9;
   FAILURE_REASON_INTERNAL = 10;
+  // The restore failed and the node's runtime started the container fresh instead (its
+  // cold-start fallback): the workload runs, without its checkpointed state.
+  FAILURE_REASON_STARTED_FRESH = 11;
 }
 
 message Stage {

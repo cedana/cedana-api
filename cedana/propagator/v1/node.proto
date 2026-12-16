@@ -30,6 +30,10 @@ message NodeHello {
   map<string, string> versions = 2; // cedana and each plugin, by name
   reserved 3;
   map<string, Part> parts = 4; // the components on this node, as its health check reports them
+  // The node's runtime reports how each restore it ran went (an operation per container, with
+  // its restore stage), so the spoke waits for that instead of taking a started container as
+  // a restored one.
+  bool restore_reports = 5;
 }
 
 // Something for the node to do. The node answers with NodeMessage.operation until it ends.
