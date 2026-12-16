@@ -47,10 +47,31 @@ message TaskCheckpoint {
   string task_name = 2;
   string node = 3;
   string path = 4; // storage URL
-  bool node_local = 5; // restorable only on `node`
+  reserved 5;
+  reserved "node_local";
   string checksum = 6; // "sha256:<hex>"
   int64 size_bytes = 7;
   bool gpu = 8;
+  StorageState storage_state = 9;
+  StorageTier storage_tier = 10; // as the storage plugin that holds it declares
+}
+
+// Where a task's checkpoint data is. Only a local or durable one is restored from.
+enum StorageState {
+  STORAGE_STATE_UNSPECIFIED = 0;
+  STORAGE_STATE_WRITING = 1; // still being stored
+  STORAGE_STATE_LOCAL = 2; // only on `node`, which alone restores it
+  STORAGE_STATE_DURABLE = 3; // in shared storage, restored on any node
+  STORAGE_STATE_FAILED = 4; // storing it failed
+}
+
+// The kind of storage that holds a checkpoint, lowest to highest.
+enum StorageTier {
+  STORAGE_TIER_UNSPECIFIED = 0;
+  STORAGE_TIER_MEMORY = 1; // such as /dev/shm
+  STORAGE_TIER_LOCAL_DISK = 2;
+  STORAGE_TIER_NFS = 3;
+  STORAGE_TIER_OBJECT = 4; // such as cedana:// and s3://
 }
 
 // Everything that wrote the checkpoint, checked before a restore touches anything.

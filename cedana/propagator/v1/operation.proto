@@ -25,6 +25,16 @@ message Operation {
   google.protobuf.Timestamp finished_at = 14;
   repeated Stage stages = 15;
   string namespace = 16; // the workload's
+  repeated StorageMetric storage_metrics = 17; // what storage reported of each task's checkpoint
+}
+
+// One measure of storing a task's checkpoint. Every storage reports the common ones,
+// "bytes_written" and "upload_seconds"; a storage plugin's own are prefixed with its name, such as
+// "csx.mem_cache_hit_ratio".
+message StorageMetric {
+  string name = 1;
+  string task_id = 2;
+  double value = 3;
 }
 
 enum OperationKind {

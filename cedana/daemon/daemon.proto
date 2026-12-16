@@ -149,6 +149,11 @@ message DumpResp {
   ProcessState State = 3; // state of the process(es) during the dump
   string GPUParent = 4; // name of the parent checkpoint if the GPU dump was a delta
   string Checksum = 5; // GPU state checksum, "sha256:<hex>"; empty without GPU or with verify off
+  string StorageTier = 6; // of the storage that holds the dump, as in its manifest
+  // What the storage reported of storing the dump: the common "bytes_written" and
+  // "upload_seconds", and a storage plugin's own, prefixed with its name. Empty while the dump is
+  // still being stored after the response.
+  map<string, double> StorageMetrics = 7;
 }
 
 ////////////////////////
