@@ -78,11 +78,3 @@ message Stage {
   string error = 6;
 }
 
-message LogLine {
-  google.protobuf.Timestamp time = 1;
-  string severity = 2;
-  string node = 3;
-  string component = 4; // which Cedana binary or plugin
-  string message = 5;
-  map<string, string> fields = 6;
-}

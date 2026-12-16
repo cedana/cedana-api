@@ -110,10 +110,6 @@ service Operations {
   rpc CancelOperation(GetOperationRequest) returns (Operation) {
     option (google.api.http) = {post: "/v1/clusters/{cluster}/operations/{id}:cancel"};
   }
-  // get operations. Cedana's own log lines for the operation, from every node that took part.
-  rpc GetOperationLogs(GetOperationRequest) returns (stream LogLine) {
-    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}/logs"};
-  }
 }
 
 service Policies {
