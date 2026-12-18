@@ -352,6 +352,9 @@ message BinaryUpload {
 
 message FileRequest {
   string path = 1; // within the organization's storage
+  // ListFiles only: names come a page at a time, in order.
+  int32 page_size = 2;
+  string page_token = 3;
 }
 
 message FileURL {
@@ -360,6 +363,7 @@ message FileURL {
 
 message ListFilesResponse {
   repeated string names = 1;
+  string next_page_token = 2;
 }
 
 message MultipartUpload {

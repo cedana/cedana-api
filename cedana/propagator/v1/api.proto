@@ -177,10 +177,17 @@ message GetClusterRequest {
 
 message ListNodesRequest {
   string cluster = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  bool not_ready = 4; // only the nodes that are not ready
 }
 
+// Nodes by name, a page at a time.
 message ListNodesResponse {
   repeated Node nodes = 1;
+  string next_page_token = 2;
+  int32 total = 3; // every node of the cluster, on every page
+  int32 ready = 4; // of those, the ready ones
 }
 
 message GetAccessRequest {
@@ -200,11 +207,14 @@ message ListWorkloadsRequest {
   string label_selector = 3;
   int32 page_size = 4;
   string page_token = 5;
+  string name = 6; // only the workloads whose name contains this, ignoring case
 }
 
+// Workloads by namespace and name, a page at a time.
 message ListWorkloadsResponse {
   repeated Workload workloads = 1;
   string next_page_token = 2;
+  int32 total = 3; // every workload that matches, on every page
 }
 
 message GetWorkloadRequest {

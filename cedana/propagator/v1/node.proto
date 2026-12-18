@@ -24,6 +24,9 @@ message NodeMessage {
     StorageResult storage = 4; // the answer to Work.storage
     Checkpointable checkpointable = 5;
   }
+  // Set on an operation or a checkpoint: the node keeps it, and sends it again on each new stream,
+  // until the spoke acknowledges it (Work.ack). The spoke takes the same report twice as once.
+  uint64 seq = 6;
 }
 
 // The workloads on this node it can checkpoint, where the node is what knows: on SLURM, the jobs
@@ -51,6 +54,7 @@ message Work {
     bool cancel = 3;
     StorageWork storage = 4; // not part of an operation
   }
+  uint64 ack = 5; // alone: the spoke has the node's report with this NodeMessage.seq
 }
 
 message CheckpointWork {
@@ -62,8 +66,8 @@ message CheckpointWork {
   bytes spec = 6; // the scheduler's own description of the execution, kept in the manifest to restore from
 }
 
-// Something to do in checkpoint storage, which the spoke reaches only through a node. Answered once,
-// with NodeMessage.storage.
+// Something to do in checkpoint storage, which the spoke reaches only through a node. Answered with
+// NodeMessage.storage: once, or for a scan, in pages.
 message StorageWork {
   string id = 1; // repeated in the answer
   oneof do {
@@ -91,4 +95,5 @@ message StorageResult {
   repeated Checkpoint checkpoints = 4; // after a scan: every checkpoint there, with this node's tasks
   repeated string blocks = 5; // after a check: why this node refuses to restore it
   repeated string warnings = 6; // after a check: what may go wrong, without refusing
+  bool more = 7; // after a scan: more checkpoints follow, in another answer with the same id
 }
