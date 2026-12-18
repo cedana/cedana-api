@@ -115,9 +115,3 @@ message NodeCompatibility {
   repeated string warnings = 4; // what may go wrong, without refusing
   string error = 5; // the node could not be asked
 }
-
-message CheckpointFile {
-  string path = 1;
-  int64 size_bytes = 2;
-  bool directory = 3;
-}

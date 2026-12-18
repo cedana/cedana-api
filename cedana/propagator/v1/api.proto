@@ -69,14 +69,6 @@ service Checkpoints {
   rpc GetCompatibility(GetCheckpointRequest) returns (Compatibility) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}/compatibility"};
   }
-  // get checkpoints/files (admin: a checkpoint holds process memory)
-  rpc ListCheckpointFiles(ListCheckpointFilesRequest) returns (ListCheckpointFilesResponse) {
-    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}/files"};
-  }
-  // get checkpoints/files
-  rpc DownloadCheckpointFile(ListCheckpointFilesRequest) returns (stream FileChunk) {
-    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}/files:download"};
-  }
 }
 
 service Operations {
@@ -239,20 +231,6 @@ message ListCheckpointsResponse {
 message GetCheckpointRequest {
   string cluster = 1;
   string id = 2;
-}
-
-message ListCheckpointFilesRequest {
-  string cluster = 1;
-  string id = 2;
-  string path = 3;
-}
-
-message ListCheckpointFilesResponse {
-  repeated CheckpointFile files = 1;
-}
-
-message FileChunk {
-  bytes data = 1;
 }
 
 message CheckpointRequest {
