@@ -1,0 +1,161 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "tokenfactory/v1/common.proto";
+
+// Training: runs are whatever labels checkpoints and forks with cedana.ai/run, or reports metrics
+// and weights under a run name; a run is its namespace and name. Trainers serve the Tinker API. Reads need list on
+// models.cedana.ai; reporting needs create on checkpoints.cedana.ai in the run's namespace.
+service Training {
+  rpc ListRuns(ClusterRequest) returns (ListRunsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/runs"};
+  }
+  // The run's checkpoints, the pods started from each, and what its loop reported.
+  rpc GetLineage(GetLineageRequest) returns (Lineage) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/lineage"};
+  }
+  // One step's metrics, for the run or one of its pods.
+  rpc ReportRunMetrics(ReportRunMetricsRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/metrics"
+      body: "*"
+    };
+  }
+  // Weights the run saved under /var/lib/cedana/models/trained/<namespace>/<run>/ on a node,
+  // which a Model can then serve.
+  rpc ReportRunWeights(ReportRunWeightsRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/weights"
+      body: "*"
+    };
+  }
+  rpc ListTrainers(ClusterRequest) returns (ListTrainersResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/trainers"};
+  }
+}
+
+message ListRunsResponse {
+  repeated Run runs = 1;
+}
+
+message Run {
+  string run = 1;
+  string namespace = 2;
+  int32 checkpoints = 3;
+  int32 failed = 4;
+  int32 forks = 5;
+  double dump_p50_seconds = 6;
+  google.protobuf.Timestamp first_at = 7;
+  google.protobuf.Timestamp last_at = 8;
+  // cedana.ai/loop and cedana.ai/round for a round of a contract's improvement loop.
+  map<string, string> labels = 9;
+}
+
+message GetLineageRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string run = 3;
+}
+
+message Lineage {
+  repeated LineageCheckpoint checkpoints = 1;
+  repeated Fork forks = 2;
+  repeated RunMetric metrics = 3;
+  repeated RunWeights weights = 4;
+}
+
+message LineageCheckpoint {
+  string action = 1;
+  string name = 2;
+  string pod = 3; // namespace/name it was taken from
+  string node = 4;
+  string status = 5;
+  double size_gb = 6;
+  double dump_seconds = 7;
+  string error = 8;
+  map<string, string> labels = 9;
+  google.protobuf.Timestamp at = 10;
+}
+
+// A pod started from one of the run's checkpoints.
+message Fork {
+  string pod = 1; // namespace/name
+  string node = 2;
+  string checkpoint = 3;
+  string action = 4; // the checkpoint it restored; empty if none was ready
+  map<string, string> labels = 5;
+  google.protobuf.Timestamp at = 6;
+  bool running = 7;
+}
+
+// Numbers a run's own loop reports, for a step or, with pod, one branch.
+message RunMetric {
+  double step = 1;
+  string pod = 2; // namespace/name
+  map<string, double> metrics = 3;
+  google.protobuf.Timestamp at = 4;
+}
+
+message RunWeights {
+  string namespace = 1;
+  double step = 2;
+  string node = 3;
+  string path = 4; // as a Model's spec.trained.path: trained/<namespace>/<run>/...
+  string kind = 5; // merged, lora
+  BaseModel base = 6;
+  google.protobuf.Timestamp at = 7;
+  repeated string deployed_as = 8; // models serving them, namespace/name
+}
+
+message BaseModel {
+  string repo = 1;
+  string revision = 2;
+}
+
+message ReportRunMetricsRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string run = 3; // a label value
+  optional int64 step = 4;
+  string pod = 5; // name, or namespace/name in the run's namespace
+  map<string, double> metrics = 6; // 1 to 64
+  // Merged into the run's labels: cedana.ai/ keys.
+  map<string, string> labels = 7;
+}
+
+message ReportRunWeightsRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string run = 3;
+  optional int64 step = 4;
+  string node = 5;
+  string path = 6; // a directory under /var/lib/cedana/models/trained/<namespace>/<run>/
+  string kind = 7; // merged, lora
+  BaseModel base = 8; // the model trained from: a Hugging Face repo and its 40-character commit
+}
+
+message ListTrainersResponse {
+  repeated Trainer trainers = 1;
+}
+
+message Trainer {
+  string namespace = 1;
+  string name = 2;
+  string repo = 3;
+  string revision = 4;
+  string backend = 5; // megatron, fsdp
+  int32 gpus = 6;
+  string node = 7;
+  bool ready = 8;
+  string reason = 9;
+  string park = 10; // parked, parking, waking, or empty (starting or ready)
+  string park_after = 11; // idle time before it parks; "0s" never
+  // Where Tinker clients point TINKER_BASE_URL: the path on the spoke's origin, and the spoke's
+  // address inside the cluster.
+  string path = 12;
+  string in_cluster = 13;
+}

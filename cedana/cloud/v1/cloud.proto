@@ -1,0 +1,606 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// Cedana Cloud: the one service every installation knows, at a fixed URL. It holds who the
+// organizations are and which clusters they enrolled. Nothing a cluster does locally waits for it.
+
+// Signing in, for the UI's own sign-in page: the sign-in service holds the accounts and issues the
+// tokens, and none of its pages are shown. Called without a token.
+service SignIn {
+  // Checks a name and password for a sign-in the UI started, and answers where the browser goes
+  // next to finish it.
+  rpc SignIn(SignInRequest) returns (SignInResponse) {
+    option (google.api.http) = {
+      post: "/v1/sign-in"
+      body: "*"
+    };
+  }
+}
+
+message SignInRequest {
+  string request = 1; // the sign-in the UI started, as the sign-in service named it
+  string login_name = 2;
+  string password = 3;
+}
+
+message SignInResponse {
+  string callback_url = 1; // on the UI, carrying the code it exchanges for the person's token
+}
+
+// What a signed-in member of an organization does. The caller is identified by a token from the
+// sign-in service; their organization is the one that token names.
+service Organizations {
+  rpc GetOrganization(GetOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {get: "/v1/organization"};
+  }
+  // Every cluster the organization enrolled, connected to its gateway now or not.
+  rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
+    option (google.api.http) = {get: "/v1/clusters"};
+  }
+  // Removes the cluster's enrollment. Its credential is not renewed again; it works locally as before.
+  rpc DeleteCluster(DeleteClusterRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{id}"};
+  }
+  // Makes a token to install one cluster with. It is shown once.
+  rpc CreateEnrollmentToken(CreateEnrollmentTokenRequest) returns (EnrollmentToken) {
+    option (google.api.http) = {
+      post: "/v1/enrollment-tokens"
+      body: "*"
+    };
+  }
+}
+
+// What a cluster's spoke does.
+service Enrollment {
+  // Trades an enrollment token for the cluster's credential. A cluster that enrolled before, with
+  // the same id and organization, gets a new credential.
+  rpc Enroll(EnrollRequest) returns (Credential) {
+    option (google.api.http) = {
+      post: "/v1/clusters:enroll"
+      body: "*"
+    };
+  }
+  // Trades the cluster's current credential, sent as the bearer token, for a later one.
+  rpc Renew(RenewRequest) returns (Credential) {
+    option (google.api.http) = {
+      post: "/v1/clusters:renew"
+      body: "*"
+    };
+  }
+}
+
+// Cedana's binaries and plugins. A spoke calls it with its cluster's credential and serves the
+// same routes inside its cluster from a cache, so nodes ask their spoke and never Cedana Cloud.
+// The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch
+// and build as query parameters; it answers the bytes or a redirect to them.
+service Registry {
+  // What the registry has of each name. A name it has nothing of is left out.
+  rpc ListBinaries(ListBinariesRequest) returns (ListBinariesResponse) {
+    option (google.api.http) = {get: "/v1/registry/binaries"};
+  }
+}
+
+// Files in Cedana's own storage (cedana://), kept per organization. Called with the cluster's
+// credential; the spoke passes its nodes' calls on.
+service Storage {
+  // Where to GET the file from, for a short while.
+  rpc CreateDownload(FileRequest) returns (FileURL) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:download"
+      body: "*"
+    };
+  }
+  // Where to PUT the file, for a short while.
+  rpc CreateUpload(FileRequest) returns (FileURL) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:upload"
+      body: "*"
+    };
+  }
+  rpc DeleteFile(FileRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:delete"
+      body: "*"
+    };
+  }
+  // The names directly under a path. Empty for a path that is a file or does not exist.
+  rpc ListFiles(FileRequest) returns (ListFilesResponse) {
+    option (google.api.http) = {get: "/v1/storage/files"};
+  }
+  // A file too big for one PUT (over 5 GB) is sent in parts: the upload is started, each part
+  // PUT to its own URL, and the upload completed with the parts' ETags, or aborted.
+  rpc StartMultipartUpload(FileRequest) returns (MultipartUpload) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:startMultipart"
+      body: "*"
+    };
+  }
+  // Where to PUT one part, for a short while.
+  rpc CreatePartUpload(PartRequest) returns (FileURL) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:uploadPart"
+      body: "*"
+    };
+  }
+  rpc CompleteMultipartUpload(CompleteMultipartRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:completeMultipart"
+      body: "*"
+    };
+  }
+  rpc AbortMultipartUpload(MultipartUpload) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/storage/files:abortMultipart"
+      body: "*"
+    };
+  }
+}
+
+// What a cluster tells Cedana about itself, with its credential. Sending is never waited for by
+// anything the cluster does; a record sent twice is kept once. Cedana's own logs, traces and
+// metrics are not records: they are POSTed as OpenTelemetry over HTTP under /otlp/, with the same
+// credential, by the spoke for its nodes.
+service Reporting {
+  // Answers the organization's entitlement as of now.
+  rpc Report(ReportRequest) returns (ReportResponse) {
+    option (google.api.http) = {
+      post: "/v1/reports"
+      body: "*"
+    };
+  }
+  // The caller's organization's usage by day, for a signed-in member.
+  rpc ListUsage(ListUsageRequest) returns (ListUsageResponse) {
+    option (google.api.http) = {get: "/v1/usage"};
+  }
+}
+
+// What Cedana staff do, with the staff token.
+service Staff {
+  // Where to PUT a binary that a release build made, under its version and as the latest.
+  rpc CreateBinaryUpload(CreateBinaryUploadRequest) returns (BinaryUpload) {
+    option (google.api.http) = {
+      post: "/v1/staff/registry/uploads"
+      body: "*"
+    };
+  }
+  rpc ListStaffUsage(ListUsageRequest) returns (ListUsageResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/usage"};
+  }
+  // The organization's closed usage hours, each checked against its cluster's usage key, oldest
+  // first: what it is billed by (cedana-aws meters these).
+  rpc ListUsageHours(ListUsageHoursRequest) returns (ListUsageHoursResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/usage-hours"};
+  }
+  // Sets whether the organization's agreement is active or ended: staff, and cedana-aws for AWS
+  // Marketplace customers.
+  rpc SetEntitlement(SetEntitlementRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}:setEntitlement"
+      body: "*"
+    };
+  }
+  // Takes in the usage an airgapped cluster exported, checked like reported hours. The first
+  // export of a cluster names its usage key; later ones must be signed with it.
+  rpc ImportUsage(ImportUsageRequest) returns (ImportUsageResponse) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}/usage-hours:import"
+      body: "*"
+    };
+  }
+  rpc ListStaffOperations(ListStaffOperationsRequest) returns (ListStaffOperationsResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/operations"};
+  }
+  rpc ListStaffClusters(ListStaffClustersRequest) returns (ListClustersResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/clusters"};
+  }
+  // A short-lived token for one of Cedana's staff to read the organization's clusters through its
+  // gateway: they act there as the support group, which each cluster binds to the viewer role
+  // unless its admins removed that, and only in clusters that allow remote access.
+  rpc CreateSupportToken(CreateSupportTokenRequest) returns (SupportToken) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}:supportToken"
+      body: "*"
+    };
+  }
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations"};
+  }
+  // Creates a customer: the organization in the sign-in service, with its first person, and here.
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations"
+      body: "*"
+    };
+  }
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {
+    option (google.api.http) = {get: "/v1/staff/organizations/{organization_id}/people"};
+  }
+  // Adds a person who can sign in to the organization.
+  rpc CreatePerson(CreatePersonRequest) returns (CreatePersonResponse) {
+    option (google.api.http) = {
+      post: "/v1/staff/organizations/{organization_id}/people"
+      body: "person"
+    };
+  }
+  // Gives a person a new password, for one who lost theirs.
+  rpc ResetPassword(ResetPasswordRequest) returns (CreatePersonResponse) {
+    option (google.api.http) = {post: "/v1/staff/organizations/{organization_id}/people/{person_id}:resetPassword"};
+  }
+  // Changes the organization's name, gateway, URL and capabilities; creates it here when the
+  // sign-in service already has it.
+  rpc PutOrganization(Organization) returns (Organization) {
+    option (google.api.http) = {
+      put: "/v1/staff/organizations/{id}"
+      body: "*"
+    };
+  }
+}
+
+message Organization {
+  string id = 1; // the organization's id in the sign-in service
+  string name = 2;
+  string gateway = 3; // host:port its clusters' spokes connect to
+  string url = 4; // where its people open the UI
+  google.protobuf.Timestamp created_at = 5;
+  // What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by staff.
+  repeated string capabilities = 6;
+  // Its UI's client at the sign-in service, which Cedana Cloud makes once the organization has a
+  // URL. Read only.
+  string sign_in_client_id = 7;
+  // active, or ended once its agreement ends. Read only: see SetEntitlement.
+  string entitlement = 8;
+}
+
+message Cluster {
+  string id = 1; // the cluster's own, as its spoke reports it
+  string organization_id = 2;
+  string name = 3;
+  string kind = 4; // kubernetes, slurm or standalone
+  string release = 5; // the Cedana release it last reported
+  google.protobuf.Timestamp enrolled_at = 6;
+  google.protobuf.Timestamp last_seen = 7; // when it last enrolled or renewed
+  ClusterRecord reported = 8; // what it last reported of itself, if it has
+}
+
+message EnrollmentToken {
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// A cluster's credential: a token signed by Cedana Cloud that names the cluster and its
+// organization. The organization's gateway accepts it; the keys to check it with are published at
+// /.well-known/jwks.json.
+message Credential {
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  string organization_id = 3;
+  string gateway = 4; // empty when the organization has none
+  repeated string capabilities = 5; // the organization's, as of now
+}
+
+message GetOrganizationRequest {}
+
+message ListClustersRequest {}
+
+message ListClustersResponse {
+  repeated Cluster clusters = 1;
+}
+
+message DeleteClusterRequest {
+  string id = 1;
+}
+
+message CreateEnrollmentTokenRequest {}
+
+message EnrollRequest {
+  string enrollment_token = 1;
+  string cluster_id = 2;
+  string name = 3;
+  string kind = 4;
+  string release = 5;
+  bytes usage_key = 6; // the Ed25519 public key the cluster signs its usage hours with
+}
+
+message RenewRequest {
+  string release = 1;
+  bytes usage_key = 2; // as in EnrollRequest; a new one is added to the cluster's
+}
+
+message ListOrganizationsRequest {}
+
+message ListOrganizationsResponse {
+  repeated Organization organizations = 1;
+}
+
+message ListBinariesRequest {
+  repeated string names = 1; // each a file's name, or name@version for one version of it
+  string release = 2; // the Cedana release asking: the version of the files that release itself made
+  string arch = 3; // amd64 when empty
+  string build = 4; // release when empty, or alpha
+}
+
+message ListBinariesResponse {
+  repeated Binary binaries = 1;
+}
+
+message Binary {
+  string name = 1;
+  string version = 2;
+  int64 size = 3;
+  google.protobuf.Timestamp published_at = 4;
+  string checksum = 5; // CRC32 of the file, as the build recorded it
+}
+
+message CreateBinaryUploadRequest {
+  string repository = 1; // the repository that built it, e.g. cedana or cedana-gpu
+  string name = 2;
+  string version = 3;
+  string arch = 4;
+  string build = 5;
+  string checksum = 6;
+}
+
+message BinaryUpload {
+  repeated string urls = 1; // PUT the file to each
+  map<string, string> headers = 2; // to send with each PUT
+}
+
+message FileRequest {
+  string path = 1; // within the organization's storage
+  // ListFiles only: names come a page at a time, in order.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message FileURL {
+  string url = 1;
+}
+
+message ListFilesResponse {
+  repeated string names = 1;
+  string next_page_token = 2;
+}
+
+message MultipartUpload {
+  string path = 1;
+  string upload_id = 2;
+}
+
+message PartRequest {
+  string path = 1;
+  string upload_id = 2;
+  int32 part_number = 3; // 1 to 10000
+}
+
+message CompleteMultipartRequest {
+  string path = 1;
+  string upload_id = 2;
+  // Every part, in order.
+  repeated CompletedPart parts = 3;
+}
+
+message CompletedPart {
+  int32 number = 1;
+  string etag = 2;
+}
+
+message ReportRequest {
+  repeated Record records = 1;
+}
+
+message ReportResponse {
+  Entitlement entitlement = 1;
+}
+
+// What the organization may do, as Cedana Cloud last said. A cluster that can't reach Cedana Cloud
+// keeps the last one it heard and only warns. Ended stops new deployments and scale-ups; running
+// work, checkpoints and restores never stop.
+message Entitlement {
+  string state = 1; // active or ended
+  repeated string capabilities = 2;
+  google.protobuf.Timestamp as_of = 3;
+}
+
+// One thing a cluster reports. Its id is the cluster's own for it, so a resend is recognised.
+message Record {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  reserved 4;
+  reserved "usage";
+  oneof what {
+    OperationRecord operation = 3;
+    ClusterRecord cluster = 5;
+    SignedUsageHour usage_hour = 6; // its id is the hour's seq
+  }
+}
+
+// A checkpoint or restore that ended, without anything of the workload's own data.
+message OperationRecord {
+  string kind = 1; // checkpoint or restore
+  string trigger = 2; // manual, policy, preemption, maintenance or declarative
+  string state = 3; // succeeded, failed or cancelled
+  string namespace = 4;
+  string workload = 5;
+  string checkpoint_id = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp ended_at = 8;
+  string failure = 9;
+  int64 size = 10; // of the checkpoint, in bytes
+  bool gpu = 11;
+  string actor = 12;
+}
+
+// One closed hour of the GPU capacity Cedana managed on a cluster, what it is billed by: GPU
+// memory in GiB-hours (CED-2712). Each minute the spoke samples the allocatable GPUs, and their
+// memory, of its nodes that are up with Cedana connected. A missed minute carries the last sample
+// for up to 10 minutes, then counts as zero. A closed hour never changes. A cluster numbers its
+// hours from 1 without gaps, each names the hash of the one before, and it signs each with its
+// usage key, so a missing, changed or invented hour shows.
+message UsageHour {
+  string cluster_id = 1;
+  google.protobuf.Timestamp hour = 2; // its start, UTC, on the hour
+  uint64 seq = 3;
+  bytes prev_hash = 4; // SHA-256 of the previous hour's SignedUsageHour.hour; empty for the first
+  string gpu_memory_gib_hours = 5; // decimal, to 6 places
+  string gpu_hours = 6; // decimal, to 6 places
+  int32 sampled = 7; // minutes with a sample of their own
+  int32 carried = 8; // minutes that carried an earlier sample
+  int32 max_gpus = 9;
+  // The most GPU nodes at once whose GPU memory was not known, and so counted as zero.
+  int32 unmetered_nodes = 10;
+}
+
+// A UsageHour as its cluster signed it.
+message SignedUsageHour {
+  bytes hour = 1; // a UsageHour, serialized: what is signed and hashed
+  bytes signature = 2; // Ed25519, of hour, by the cluster's usage key
+}
+
+// The cluster as it is now.
+message ClusterRecord {
+  string release = 1;
+  int32 nodes = 2;
+  int32 ready_nodes = 3; // with Cedana installed and connected
+  int32 gpus = 4;
+  map<string, string> versions = 5; // of each component installed, by name
+}
+
+message ListUsageRequest {
+  string organization_id = 1; // for staff; a member's own organization otherwise
+  google.protobuf.Timestamp since = 2; // 30 days ago when unset
+}
+
+message ListUsageResponse {
+  repeated UsageDay days = 1;
+}
+
+message UsageDay {
+  string day = 1; // YYYY-MM-DD, UTC
+  string cluster_id = 2;
+  double gpu_memory_gib_hours = 3;
+  double gpu_hours = 4;
+  int32 checkpoints = 5;
+  int32 restores = 6;
+  int32 failed = 7; // operations
+}
+
+message ListUsageHoursRequest {
+  string organization_id = 1;
+  google.protobuf.Timestamp since = 2; // hours that start at or after it; 30 days ago when unset
+}
+
+message ListUsageHoursResponse {
+  repeated CheckedUsageHour hours = 1;
+}
+
+message CheckedUsageHour {
+  UsageHour hour = 1;
+  // Where the cluster's chain does not follow on from its previous hour: a seq skipped, or another
+  // prev_hash. Empty when it does.
+  string gap = 2;
+  google.protobuf.Timestamp received_at = 3;
+}
+
+// What a cluster's spoke exports for Cedana when it can't report: its usage key and its signed
+// hours, oldest first.
+message UsageExport {
+  string cluster_id = 1;
+  bytes usage_key = 2;
+  repeated SignedUsageHour hours = 3;
+  google.protobuf.Timestamp exported_at = 4;
+}
+
+message SetEntitlementRequest {
+  string organization_id = 1;
+  string state = 2; // active or ended
+}
+
+message ImportUsageRequest {
+  string organization_id = 1;
+  UsageExport export = 2;
+}
+
+message ImportUsageResponse {
+  int32 added = 1; // hours not seen before
+}
+
+message ListStaffOperationsRequest {
+  string organization_id = 1;
+  int32 limit = 2; // 100 when unset
+}
+
+message ListStaffOperationsResponse {
+  repeated ReportedOperation operations = 1;
+}
+
+message ReportedOperation {
+  string id = 1;
+  string cluster_id = 2;
+  OperationRecord operation = 3;
+}
+
+message ListStaffClustersRequest {
+  string organization_id = 1;
+}
+
+message CreateSupportTokenRequest {
+  string organization_id = 1;
+  // Who it is for, as the clusters show and audit them: a staff member's email or login.
+  string staff = 2;
+}
+
+message SupportToken {
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// Someone who can sign in to an organization.
+message Person {
+  string id = 1; // set by the sign-in service
+  string username = 2; // what they sign in with; one of a kind across organizations
+  string email = 3;
+  string given_name = 4;
+  string family_name = 5;
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+  string gateway = 2;
+  string url = 3;
+  repeated string capabilities = 4;
+  Person admin = 5; // its first person
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+  Person admin = 2;
+  string password = 3; // the admin's first password, answered this once
+}
+
+message ListPeopleRequest {
+  string organization_id = 1;
+}
+
+message ListPeopleResponse {
+  repeated Person people = 1;
+}
+
+message CreatePersonRequest {
+  string organization_id = 1;
+  Person person = 2;
+}
+
+message CreatePersonResponse {
+  Person person = 1;
+  string password = 2; // answered this once
+}
+
+message ResetPasswordRequest {
+  string organization_id = 1;
+  string person_id = 2;
+}

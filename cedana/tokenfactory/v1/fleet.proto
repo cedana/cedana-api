@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "tokenfactory/v1/common.proto";
+import "tokenfactory/v1/contracts.proto";
+
+// The cluster as Token Factory runs it: GPUs and who holds them, the planner's decisions, and the
+// checkpoints it takes and wakes from. Every method needs list on models.cedana.ai.
+service Fleet {
+  // One entry per GPU on a node the spoke schedules onto.
+  rpc ListGPUs(ClusterRequest) returns (ListGPUsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/gpus"};
+  }
+  // Who held each GPU, oldest first; free time is left out.
+  rpc ListGPUHistory(WindowRequest) returns (ListGPUHistoryResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/gpus:history"};
+  }
+  rpc ListGPUNodes(ClusterRequest) returns (ListGPUNodesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/gpu-nodes"};
+  }
+  // Nodes, the components Token Factory runs on, and their volumes.
+  rpc GetInfrastructure(ClusterRequest) returns (Infrastructure) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/infrastructure"};
+  }
+  // The planner's decisions, newest first.
+  rpc ListDecisions(ClusterRequest) returns (ListDecisionsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/decisions"};
+  }
+  // Every checkpoint Token Factory asked for whose data has not been deleted, newest first.
+  rpc ListMints(ClusterRequest) returns (ListMintsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/mints"};
+  }
+  // Checkpoints and restores of Token Factory's checkpoints, newest first (168 hours when 0).
+  rpc ListModelOperations(WindowRequest) returns (ListModelOperationsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/model-operations"};
+  }
+  // One of them, with its profile.
+  rpc GetModelOperation(GetModelOperationRequest) returns (ModelOperation) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/model-operations/{id}"};
+  }
+}
+
+message ListGPUsResponse {
+  repeated GPU gpus = 1;
+}
+
+message GPU {
+  string cluster_id = 1;
+  string node = 2;
+  int32 index = 3;
+  string product = 4;
+  google.protobuf.StringValue model = 5; // the model key holding it
+}
+
+// Indices are stable per node but are not the device numbers.
+message ListGPUHistoryResponse {
+  repeated GPUSpan spans = 1;
+}
+
+message GPUSpan {
+  string node = 1;
+  int32 index = 2;
+  string holder = 3; // model key, or "pod/<namespace>/<name>" for other workloads
+  google.protobuf.Timestamp from = 4;
+  google.protobuf.Timestamp to = 5; // null while still held
+}
+
+message ListGPUNodesResponse {
+  repeated GPUNode nodes = 1;
+}
+
+message GPUNode {
+  string cluster_id = 1;
+  string name = 2;
+  string product = 3;
+  int32 gpus = 4;
+  double gpu_memory_mb = 5; // per GPU; 0 if unknown
+  double disk_bytes = 6; // the kubelet's filesystem, where node-local checkpoints land
+  // cedana.ai/ready label set, and the node ready and schedulable.
+  bool ready = 7;
+  bool schedulable = 8;
+}
+
+message Infrastructure {
+  repeated InfraNode nodes = 1;
+  repeated Component components = 2;
+  repeated Volume volumes = 3;
+}
+
+message InfraNode {
+  string name = 1;
+  string product = 2; // empty without GPUs
+  double gpus = 3;
+  double gpus_used = 4;
+  double gpu_memory_mb = 5;
+  double cpu_milli = 6;
+  double memory_bytes = 7;
+  double disk_bytes = 8;
+  int32 pods = 9;
+  bool ready = 10;
+  bool cedana = 11; // the cedana runtime is up on it
+  bool schedulable = 12;
+  repeated string taints = 13;
+  string kubelet = 14;
+}
+
+message Component {
+  string namespace = 1;
+  string name = 2;
+  string kind = 3;
+  int32 ready = 4;
+  int32 pods = 5;
+  int32 restarts = 6;
+  repeated string images = 7;
+}
+
+message Volume {
+  string namespace = 1;
+  string name = 2;
+  string phase = 3;
+  double capacity_bytes = 4;
+  google.protobuf.DoubleValue used_bytes = 5; // known only for the spoke's own
+  string storage_class = 6;
+  repeated string access_modes = 7;
+  repeated string used_by = 8; // model keys, or the components mounting it
+}
+
+message ListDecisionsResponse {
+  repeated Decision decisions = 1;
+}
+
+message Decision {
+  string cluster_id = 1;
+  google.protobuf.Timestamp time = 2;
+  string namespace = 3;
+  string model = 4; // name; its key is namespace/model
+  string action = 5; // Wake, ScaleUp, ScaleDown, Park, Preempt, Deny
+  int32 from = 6;
+  int32 to = 7;
+  string contract = 8;
+  string reason = 9;
+  DecisionInputs inputs = 10;
+}
+
+message ListMintsResponse {
+  repeated Mint mints = 1;
+}
+
+// One checkpoint Token Factory asked for.
+message Mint {
+  string cluster_id = 1;
+  string action = 2;
+  string model = 3; // namespace/name
+  string name = 4;
+  string node = 5;
+  string pod = 6;
+  string status = 7; // queued, pending, ready, failed, unusable
+  string path = 8; // the spoke's checkpoint id
+  string checksum = 9;
+  double size_gb = 10;
+  string error = 11;
+  bool verified = 12;
+  google.protobuf.Timestamp created_at = 13;
+  int32 restores = 14; // successful wakes from it in the last 30 days
+  google.protobuf.Timestamp last_restore_at = 15;
+  repeated Start wakes = 16; // failed ones too, newest first
+}
+
+message ListModelOperationsResponse {
+  repeated ModelOperation operations = 1;
+}
+
+message GetModelOperationRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message ModelOperation {
+  string id = 1;
+  string op = 2; // checkpoint, restore
+  google.protobuf.Timestamp at = 3; // finished, or started while running
+  google.protobuf.Timestamp started_at = 4;
+  string model = 5; // namespace/name; empty when the checkpoint is unknown
+  string checkpoint = 6; // checkpoint name
+  string path = 7; // the checkpoint: written by a checkpoint, read by its restores
+  string node = 8; // where the checkpoint was taken
+  string result = 9; // success, failure, fallback (the restore failed and it started fresh), running
+  double duration_ns = 10;
+  double pause_ns = 11; // checkpoints: time the workload was held
+  double bytes = 12;
+  string tier = 13;
+  string error = 14;
+  string reason = 15; // bounded, for failures
+  repeated Stage stages = 16;
+  bool gpu = 17;
+  string platform = 18;
+  string trigger = 19; // mint, wake
+  google.protobuf.Timestamp requested_at = 20; // checkpoint: asked for; restore: wake began
+  google.protobuf.Timestamp ready_at = 21; // restore: the woken model served again
+  google.protobuf.Value profile = 22; // GetModelOperation only
+}
+
+message Stage {
+  string stage = 1;
+  double duration_ns = 2;
+  double bytes = 3;
+}

@@ -2,12 +2,17 @@ syntax = "proto3";
 
 package daemon;
 
+import "daemon/manifest.proto";
+
 message HealthCheckReq {
   bool Full = 1; // Health check installed plugins too.
 }
 
 message HealthCheckResp {
   repeated HealthCheckResult Results = 1;
+  reserved 2;
+  // The components on this machine, as a dump's parts are compared with them on restore.
+  map<string, Part> Parts = 3;
 }
 
 message HealthCheckResult {

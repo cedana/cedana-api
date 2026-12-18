@@ -9,8 +9,7 @@ message Containerd {
   string Address = 2;
   string Namespace = 3;
   Image Image = 4;
-  bool Rootfs = 5;
-  bool RootfsOnly = 6;
+  reserved 5, 6; // rootfs checkpoints, removed
   repeated int32 GPUs = 7;
   repeated string Args = 8;
   bool NoPivot = 9;
@@ -23,8 +22,7 @@ message Containerd {
 
 message Image {
   string Name = 1;
-  string Username = 2;
-  string Secret = 3;
+  reserved 2, 3; // registry credentials for rootfs checkpoints, removed
 }
 
 message QueryReq {

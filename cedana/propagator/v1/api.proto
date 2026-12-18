@@ -1,0 +1,341 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "propagator/v1/checkpoint.proto";
+import "propagator/v1/cluster.proto";
+import "propagator/v1/operation.proto";
+import "propagator/v1/policy.proto";
+import "propagator/v1/telemetry.proto";
+import "propagator/v1/workload.proto";
+import "cloud/v1/cloud.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// The Cedana API. Every spoke serves it for its own cluster, and a gateway serves it for every
+// cluster connected to it, by forwarding each call to that cluster's spoke. Answers come from the
+// live cluster and its checkpoint storage.
+//
+// Each method names the permission the caller needs; the spoke checks it with the cluster's own
+// authorization (Kubernetes RBAC on the cedana.ai group, Unix identity on SLURM and standalone).
+
+service Clusters {
+  rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
+    option (google.api.http) = {get: "/v1/clusters"};
+  }
+  rpc GetCluster(GetClusterRequest) returns (Cluster) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}"};
+  }
+  // list nodes
+  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes"};
+  }
+  // Who the caller is and what they may do, so a UI can hide the rest.
+  rpc GetAccess(GetAccessRequest) returns (Access) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/access"};
+  }
+}
+
+service Workloads {
+  // list workloads
+  rpc ListWorkloads(ListWorkloadsRequest) returns (ListWorkloadsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads"};
+  }
+  // get workloads
+  rpc GetWorkload(GetWorkloadRequest) returns (Workload) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads/{id}"};
+  }
+}
+
+service Checkpoints {
+  // list checkpoints
+  rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints"};
+  }
+  // get checkpoints
+  rpc GetCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}"};
+  }
+  // update checkpoints
+  rpc DeprecateCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/checkpoints/{id}:deprecate"};
+  }
+  // delete checkpoints
+  rpc DeleteCheckpoint(GetCheckpointRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/checkpoints/{id}"};
+  }
+  // get checkpoints. Whether it can be restored on this cluster, and if not, why.
+  rpc GetCompatibility(GetCheckpointRequest) returns (Compatibility) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}/compatibility"};
+  }
+}
+
+service Operations {
+  // create checkpoints. Returns at once; follow it with WatchOperation.
+  rpc Checkpoint(CheckpointRequest) returns (Operation) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/operations:checkpoint"
+      body: "*"
+    };
+  }
+  // create restores
+  rpc Restore(RestoreRequest) returns (Operation) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/operations:restore"
+      body: "*"
+    };
+  }
+  // list operations
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations"};
+  }
+  // get operations
+  rpc GetOperation(GetOperationRequest) returns (Operation) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}"};
+  }
+  // get operations. Sends the operation each time it changes, and ends when it does.
+  rpc WatchOperation(GetOperationRequest) returns (stream Operation) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}:watch"};
+  }
+  // the verb of the operation's kind
+  rpc CancelOperation(GetOperationRequest) returns (Operation) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/operations/{id}:cancel"};
+  }
+}
+
+service Policies {
+  // list policies
+  rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/policies"};
+  }
+  // create or update policies
+  rpc PutPolicy(PutPolicyRequest) returns (Policy) {
+    option (google.api.http) = {
+      put: "/v1/clusters/{cluster}/policies/{policy.name}"
+      body: "policy"
+    };
+  }
+  // delete policies
+  rpc DeletePolicy(DeletePolicyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/policies/{name}"};
+  }
+}
+
+// What the cluster is billed by, kept in its spoke for 400 days (a closed hour never changes).
+service Usage {
+  // get usage
+  rpc ListUsageHours(ListUsageHoursRequest) returns (ListUsageHoursResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/usage"};
+  }
+  // get usage: the signed hours as a file, for a cluster that can't report to send to Cedana
+  rpc ExportUsage(ExportUsageRequest) returns (cloud.v1.UsageExport) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/usage:export"};
+  }
+}
+
+// Cedana's logs and traces from the cluster's nodes, kept in the spoke.
+service Telemetry {
+  // list logs
+  rpc ListLogs(ListLogsRequest) returns (ListLogsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/logs"};
+  }
+  // list logs. The spans of an operation or a trace.
+  rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/spans"};
+  }
+}
+
+message ListUsageHoursRequest {
+  string cluster = 1;
+  google.protobuf.Timestamp since = 2; // 30 days ago when unset
+}
+
+message ListUsageHoursResponse {
+  repeated UsageHour hours = 1; // oldest first
+}
+
+message UsageHour {
+  cloud.v1.UsageHour hour = 1;
+  bool reported = 2; // Cedana Cloud has it
+}
+
+message ExportUsageRequest {
+  string cluster = 1;
+  google.protobuf.Timestamp since = 2; // every hour kept when unset
+}
+
+message ListClustersRequest {}
+
+message ListClustersResponse {
+  repeated Cluster clusters = 1;
+}
+
+message GetClusterRequest {
+  string cluster = 1; // a cluster id; a spoke also answers to "local"
+}
+
+message ListNodesRequest {
+  string cluster = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  bool not_ready = 4; // only the nodes that are not ready
+}
+
+// Nodes by name, a page at a time.
+message ListNodesResponse {
+  repeated Node nodes = 1;
+  string next_page_token = 2;
+  int32 total = 3; // every node of the cluster, on every page
+  int32 ready = 4; // of those, the ready ones
+}
+
+message GetAccessRequest {
+  string cluster = 1;
+  string namespace = 2;
+}
+
+message Access {
+  string user = 1;
+  repeated string groups = 2;
+  repeated string permissions = 3; // "<verb> <resource>[/<subresource>]", e.g. "create checkpoints", "create models/chat"
+}
+
+message ListWorkloadsRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string label_selector = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+  string name = 6; // only the workloads whose name contains this, ignoring case
+}
+
+// Workloads by namespace and name, a page at a time.
+message ListWorkloadsResponse {
+  repeated Workload workloads = 1;
+  string next_page_token = 2;
+  int32 total = 3; // every workload that matches, on every page
+}
+
+message GetWorkloadRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message ListCheckpointsRequest {
+  string cluster = 1;
+  string name = 2;
+  string workload_id = 3;
+  string namespace = 4;
+  // Also list checkpoints other clusters of the organization wrote to storage this cluster can read.
+  bool all_sources = 5;
+  int32 page_size = 6;
+  string page_token = 7;
+}
+
+message ListCheckpointsResponse {
+  repeated Checkpoint checkpoints = 1;
+  string next_page_token = 2;
+}
+
+message GetCheckpointRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message CheckpointRequest {
+  string cluster = 1;
+  // The workload, by id or by namespace and name. The spoke resolves it against the live cluster.
+  string workload_id = 2;
+  string namespace = 3;
+  string name = 4;
+  // Refuse unless this is still the workload's running execution.
+  string execution_id = 5;
+  string checkpoint_name = 6;
+  string storage = 7; // empty for the workload's or cluster's default
+  map<string, string> options = 8;
+}
+
+message RestoreRequest {
+  string cluster = 1; // the destination
+  string checkpoint_id = 2;
+  string source_cluster = 3; // when the checkpoint was written by another cluster
+  string namespace = 4; // empty for the namespace it came from
+  string node = 5; // empty to let the scheduler place it
+}
+
+message ListOperationsRequest {
+  string cluster = 1;
+  OperationKind kind = 2;
+  OperationState state = 3;
+  string workload_id = 4;
+  string checkpoint_id = 5;
+  string namespace = 6;
+  int32 page_size = 7;
+  string page_token = 8;
+}
+
+message ListOperationsResponse {
+  repeated Operation operations = 1;
+  string next_page_token = 2;
+}
+
+message GetOperationRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message ListPoliciesRequest {
+  string cluster = 1;
+  string namespace = 2;
+}
+
+message ListPoliciesResponse {
+  repeated Policy policies = 1;
+}
+
+message PutPolicyRequest {
+  string cluster = 1;
+  Policy policy = 2;
+}
+
+message DeletePolicyRequest {
+  string cluster = 1;
+  string name = 2;
+  string namespace = 3;
+}
+
+message ListLogsRequest {
+  string cluster = 1;
+  string operation_id = 2;
+  string node = 3;
+  // Records from start up to, not including, end; either may be unset.
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  Severity min_severity = 6;
+  string contains = 7; // in the body, ignoring case
+  int32 page_size = 8; // 100 when unset or over 500
+  string page_token = 9;
+}
+
+message ListLogsResponse {
+  repeated LogRecord records = 1; // newest first
+  string next_page_token = 2;
+}
+
+message ListSpansRequest {
+  string cluster = 1;
+  // One of the two. An operation's spans are those that name it, with every span of their traces.
+  string operation_id = 2;
+  string trace_id = 3;
+  // Spans that overlap the time from start to end; either may be unset.
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  int32 page_size = 6; // 1000 when unset or over 10000
+  string page_token = 7;
+}
+
+message ListSpansResponse {
+  repeated Span spans = 1; // by start, earliest first
+  string next_page_token = 2;
+}

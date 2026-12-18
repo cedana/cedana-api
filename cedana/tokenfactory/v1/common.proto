@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Token Factory serves a cluster's models through Switchyard, wakes and parks them by demand, and
+// keeps them as checkpoints. Every spoke that runs it serves this API for its own cluster, and a
+// gateway serves it for every cluster connected to it, like the propagator.v1 API.
+//
+// Field names follow the JSON the console reads. Counts that can pass 2^31 (tokens, bytes,
+// nanoseconds) are doubles, so they stay JSON numbers. A value that may be unknown is a wrapper or
+// a message, which is null while unknown.
+
+// Asks about one cluster: its id, or "local" for the spoke's own.
+message ClusterRequest {
+  string cluster = 1;
+}
+
+// Asks about one cluster over the last hours (24 when 0, at most 14 days), for one model
+// (namespace/name) or all.
+message WindowRequest {
+  string cluster = 1;
+  int32 hours = 2;
+  string model = 3;
+}
+
+// Names one object of Token Factory's in a namespace.
+message ObjectRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+}
+
+// One start of a model: a wake from its checkpoint, or a cold start.
+message Start {
+  google.protobuf.Timestamp at = 1;
+  string kind = 2; // wake, cold
+  double seconds = 3;
+  bool ok = 4;
+}
+
+// Seconds over streamed, served requests.
+message Percentiles {
+  double count = 1;
+  double p50 = 2;
+  double p95 = 3;
+}
+
+message Speeds {
+  Percentiles ttft = 1;
+  Percentiles tpot = 2;
+}
+
+// Queue waits in seconds; timed_out gave up at the queue timeout.
+message Waits {
+  int32 count = 1;
+  double p50 = 2;
+  double p95 = 3;
+  double max = 4;
+  int32 timed_out = 5;
+}

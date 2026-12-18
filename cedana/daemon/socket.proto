@@ -1,7 +1,0 @@
-syntax = "proto3";
-
-package daemon;
-
-message SocketResp {
-    string SocketPath = 1;
-}
