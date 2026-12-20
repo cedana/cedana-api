@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 // One checkpoint or restore, of a whole workload execution. Its id ties together the stages, the
 // checkpoint manifest, logs, traces and usage. Every operation ends: succeeded, failed, cancelled or
-// timed out.
+// timed out, or unconfirmed.
 message Operation {
   string id = 1;
   OperationKind kind = 2;
@@ -52,6 +52,8 @@ enum OperationState {
   OPERATION_STATE_FAILED = 3;
   OPERATION_STATE_CANCELLED = 4;
   OPERATION_STATE_TIMED_OUT = 5;
+  // The workload ran, but its runtime did not confirm whether it was restored or started fresh.
+  OPERATION_STATE_UNCONFIRMED = 6;
 }
 
 enum Trigger {
