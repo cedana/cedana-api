@@ -4,9 +4,9 @@ package propagator.v1;
 
 import "google/protobuf/duration.proto";
 
-// A policy lives on the cluster (a policies.cedana.ai resource on Kubernetes, node config on SLURM
-// and standalone). The API reads and writes it there and keeps no copy. An operation names its
-// policy as "namespace/name", or "name" for a cluster-wide one.
+// A policy lives on the cluster (a policies.cedana.ai resource on Kubernetes, node config on SLURM).
+// The API reads and writes it there and keeps no copy. An operation names its policy as
+// "namespace/name", or "name" for a cluster-wide one.
 message Policy {
   string name = 1;
   string cluster_id = 2;

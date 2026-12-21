@@ -11,7 +11,8 @@ enum ClusterKind {
   CLUSTER_KIND_UNSPECIFIED = 0;
   CLUSTER_KIND_KUBERNETES = 1;
   CLUSTER_KIND_SLURM = 2;
-  CLUSTER_KIND_STANDALONE = 3; // one Linux machine: a cluster of one node
+  reserved 3;
+  reserved "CLUSTER_KIND_STANDALONE";
 }
 
 message Cluster {
@@ -20,7 +21,8 @@ message Cluster {
   ClusterKind kind = 3;
   string release = 4; // the Cedana release the cluster is on
   bool connected = 5; // gateway only: the spoke is connected now
-  google.protobuf.Timestamp last_seen = 6;
+  reserved 6;
+  reserved "last_seen";
   repeated string capabilities = 7; // installed and entitled, e.g. "gpu", "token-factory"
   // active or ended, as Cedana Cloud last said (empty if it never has), and when it said so.
   // Ended stops new deployments and scale-ups only.
@@ -37,7 +39,8 @@ message Node {
   bool preemptible = 6; // spot or otherwise reclaimable
   repeated Gpu gpus = 7;
   map<string, string> versions = 8; // cedana and each plugin, by name
-  map<string, string> overrides = 9; // plugins pinned away from the release: name -> version
+  reserved 9;
+  reserved "overrides";
   map<string, string> labels = 10;
   bool leaving = 11; // being drained or reclaimed: cordoned, or tainted for removal
   reserved 12;

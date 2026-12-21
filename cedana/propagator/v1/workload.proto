@@ -5,13 +5,13 @@ package propagator.v1;
 import "google/protobuf/timestamp.proto";
 
 // A workload is what the user submitted and outlives any one run of it: a Deployment, Job or bare
-// Pod on Kubernetes, a job on SLURM, a managed process or container on a standalone machine.
+// Pod on Kubernetes, a job on SLURM.
 message Workload {
-  string id = 1; // the scheduler's own id: object UID, SLURM job id, Cedana job id
+  string id = 1; // the scheduler's own id: object UID, SLURM job id
   string cluster_id = 2;
-  string namespace = 3; // Kubernetes namespace, SLURM account; empty on standalone
+  string namespace = 3; // Kubernetes namespace, SLURM account
   string name = 4;
-  string kind = 5; // the scheduler's word for it: "Deployment", "Job", "Pod", "job", "process"
+  string kind = 5; // the scheduler's word for it: "Deployment", "Job", "Pod", "job"
   string owner = 6; // who submitted it, as the scheduler knows them
   map<string, string> labels = 7;
   WorkloadSettings settings = 8;
@@ -51,7 +51,7 @@ message Task {
 }
 
 // Per-workload settings, set on the workload itself: cedana.ai/* annotations on Kubernetes, sbatch
-// options on SLURM, flags on standalone.
+// options on SLURM.
 message WorkloadSettings {
   string checkpoint_name = 1; // a new execution restores from the latest ready checkpoint of this name
   string storage = 2; // where its checkpoints go, e.g. "s3://bucket/prefix"; empty for the cluster default
