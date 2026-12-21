@@ -2,16 +2,16 @@ syntax = "proto3";
 
 package propagator.v1;
 
+import "cloud/v1/cloud.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
 import "propagator/v1/checkpoint.proto";
 import "propagator/v1/cluster.proto";
 import "propagator/v1/operation.proto";
 import "propagator/v1/policy.proto";
 import "propagator/v1/telemetry.proto";
 import "propagator/v1/workload.proto";
-import "cloud/v1/cloud.proto";
-import "google/api/annotations.proto";
-import "google/protobuf/empty.proto";
-import "google/protobuf/timestamp.proto";
 
 // The Cedana API. Every spoke serves it for its own cluster, and a gateway serves it for every
 // cluster connected to it, by forwarding each call to that cluster's spoke. Answers come from the

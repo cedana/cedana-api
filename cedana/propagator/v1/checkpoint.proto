@@ -2,8 +2,8 @@ syntax = "proto3";
 
 package propagator.v1;
 
-import "propagator/v1/workload.proto";
 import "google/protobuf/timestamp.proto";
+import "propagator/v1/workload.proto";
 
 // A checkpoint as its manifest describes it. The manifest is written beside the checkpoint data and
 // is the only record of it: a checkpoint exists because storage holds a complete one.
