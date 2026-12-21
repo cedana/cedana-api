@@ -423,7 +423,7 @@ message Record {
 message OperationRecord {
   string kind = 1; // checkpoint or restore
   string trigger = 2; // manual, policy, preemption, maintenance or declarative
-  string state = 3; // succeeded, failed or cancelled
+  string state = 3; // succeeded, failed, cancelled, timed_out or unconfirmed
   string namespace = 4;
   string workload = 5;
   string checkpoint_id = 6;
@@ -487,6 +487,7 @@ message UsageDay {
   int32 checkpoints = 5;
   int32 restores = 6;
   int32 failed = 7; // operations
+  int32 unconfirmed = 8; // restores whose workload started without its runtime confirming the restore
 }
 
 message ListUsageHoursRequest {
