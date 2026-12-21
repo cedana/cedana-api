@@ -96,4 +96,5 @@ message StorageResult {
   repeated string blocks = 5; // after a check: why this node refuses to restore it
   repeated string warnings = 6; // after a check: what may go wrong, without refusing
   bool more = 7; // after a scan: more checkpoints follow, in another answer with the same id
+  bool unlisted = 8; // after a scan: the storage cannot list what it holds, so the scan says nothing of it
 }
