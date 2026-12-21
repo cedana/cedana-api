@@ -94,6 +94,10 @@ service Registry {
   rpc ListBinaries(ListBinariesRequest) returns (ListBinariesResponse) {
     option (google.api.http) = {get: "/v1/registry/binaries"};
   }
+  // Cedana's releases, newest first, each with the versions of the components made to go with it.
+  rpc ListReleases(ListReleasesRequest) returns (ListReleasesResponse) {
+    option (google.api.http) = {get: "/v1/registry/releases"};
+  }
 }
 
 // Files in Cedana's own storage (cedana://), kept per organization. Called with the cluster's
@@ -176,6 +180,13 @@ service Staff {
   rpc CreateBinaryUpload(CreateBinaryUploadRequest) returns (BinaryUpload) {
     option (google.api.http) = {
       post: "/v1/staff/registry/uploads"
+      body: "*"
+    };
+  }
+  // Records a release, once its builds are on the release channel. Publishing one again replaces it.
+  rpc PublishRelease(Release) returns (Release) {
+    option (google.api.http) = {
+      post: "/v1/staff/registry/releases"
       body: "*"
     };
   }
@@ -359,6 +370,21 @@ message Binary {
   int64 size = 3;
   google.protobuf.Timestamp published_at = 4;
   string checksum = 5; // CRC32 of the file, as the build recorded it
+}
+
+message ListReleasesRequest {}
+
+message ListReleasesResponse {
+  repeated Release releases = 1;
+}
+
+// A Cedana release: a version of cedana, whose own files carry that version, and the version of
+// each other component made to go with it.
+message Release {
+  string version = 1; // e.g. v0.9.416
+  // By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.
+  map<string, string> components = 2;
+  google.protobuf.Timestamp published_at = 3; // set by Cedana Cloud
 }
 
 message CreateBinaryUploadRequest {

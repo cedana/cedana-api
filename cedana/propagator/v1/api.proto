@@ -134,6 +134,23 @@ service Usage {
   }
 }
 
+// The Cedana release the cluster's nodes run. The spoke, helper and UI images are the install's
+// (the Helm chart's); a release picked here installs that release's cedana and plugins on each node,
+// through the spoke, once the node runs no Cedana workloads.
+service Releases {
+  // get releases: the release picked, the ones Cedana Cloud has, and each node's progress
+  rpc GetReleases(GetReleasesRequest) returns (ClusterReleases) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/releases"};
+  }
+  // update releases: pick the release the nodes run, or follow a channel
+  rpc SetRelease(SetReleaseRequest) returns (ClusterReleases) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/releases"
+      body: "*"
+    };
+  }
+}
+
 // Cedana's logs and traces from the cluster's nodes, kept in the spoke.
 service Telemetry {
   // list logs
@@ -144,6 +161,51 @@ service Telemetry {
   rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/spans"};
   }
+}
+
+message GetReleasesRequest {
+  string cluster = 1;
+}
+
+message SetReleaseRequest {
+  string cluster = 1;
+  // A release Cedana Cloud lists, or empty for the one the install names. With a channel, empty
+  // for the channel's newest.
+  string version = 2;
+  // "stable" moves the nodes to each newer stable release once it is published; empty stays on
+  // version.
+  string channel = 3;
+}
+
+message ClusterReleases {
+  string installed = 1; // the release the install names (the Helm chart's helper, or install-release.sh's)
+  string target = 2; // the release picked for the nodes; empty for the install's
+  string channel = 3; // the channel followed, if any
+  // Cedana Cloud's releases, newest first, as it last listed them: kept in the spoke, so they show
+  // and can be picked while Cedana Cloud is away.
+  repeated cloud.v1.Release available = 4;
+  google.protobuf.Timestamp available_as_of = 5; // when Cedana Cloud last listed them
+  string available_error = 6; // why the list is not fresh: Cedana Cloud could not be reached
+  repeated NodeRelease nodes = 7;
+}
+
+message NodeRelease {
+  string node = 1;
+  string release = 2; // the picked release it runs; empty for the install's
+  NodeReleaseState state = 3;
+  int32 workloads = 4; // Cedana workloads running on it, which it waits for before it upgrades
+  int32 gpu_workloads = 5; // of those, the ones using GPUs
+  string message = 6; // why it failed, or how it upgrades instead
+}
+
+enum NodeReleaseState {
+  NODE_RELEASE_STATE_UNSPECIFIED = 0;
+  NODE_RELEASE_STATE_CURRENT = 1; // it runs the cluster's release
+  NODE_RELEASE_STATE_WAITING = 2; // for its Cedana workloads to end: plugins are never replaced under them
+  NODE_RELEASE_STATE_UPGRADING = 3;
+  NODE_RELEASE_STATE_FAILED = 4; // tried again once the release is picked again
+  NODE_RELEASE_STATE_DISCONNECTED = 5; // its helper is not connected
+  NODE_RELEASE_STATE_MANUAL = 6; // it upgrades with its install only, as SLURM's nodes do
 }
 
 message ListUsageHoursRequest {
