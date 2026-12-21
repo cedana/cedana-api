@@ -27,8 +27,9 @@ service Fleet {
   rpc GetInfrastructure(ClusterRequest) returns (Infrastructure) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/infrastructure"};
   }
-  // The planner's decisions, newest first.
-  rpc ListDecisions(ClusterRequest) returns (ListDecisionsResponse) {
+  // The planner's newest 1000 decisions, newest first; with since, a page of up to 5000 from then,
+  // oldest first.
+  rpc ListDecisions(ListDecisionsRequest) returns (ListDecisionsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/decisions"};
   }
   // Every checkpoint Token Factory asked for whose data has not been deleted, newest first.
@@ -130,8 +131,18 @@ message Volume {
   repeated string used_by = 8; // model keys, or the components mounting it
 }
 
+message ListDecisionsRequest {
+  string cluster = 1;
+  // Pages decisions made at or after since, oldest first; unset for the newest.
+  google.protobuf.Timestamp since = 2;
+  // With since: the next_after of the page before.
+  int64 after = 3;
+}
+
 message ListDecisionsResponse {
   repeated Decision decisions = 1;
+  // With since: the after of the next page; the same as the request's when none is newer yet.
+  int64 next_after = 2;
 }
 
 message Decision {

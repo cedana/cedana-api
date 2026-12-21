@@ -61,6 +61,12 @@ service Contracts {
   rpc DeleteRollout(ObjectRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/rollouts/{name}"};
   }
+  // What a contract's improvement loop learned: held-out requests the base model failed and a
+  // shipped round passes, newest round first. They quote captured prompts, so they need get on
+  // traces.cedana.ai in the namespace, and each read is audited as one.
+  rpc ListContractExamples(ObjectRequest) returns (ListContractExamplesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/namespaces/{namespace}/contracts/{name}/examples"};
+  }
 }
 
 message ListContractsResponse {
@@ -78,6 +84,9 @@ message Contract {
   // Model keys it is the first match for.
   repeated string models = 6;
   double provider_spend = 7; // USD since UTC midnight
+  // Where its improvement loop (spec.improve) stands, as its resource's status.loop has it;
+  // unset without one.
+  google.protobuf.Struct loop = 8;
 }
 
 // One namespace's contracts, first tried first: a contract's order comes from its position.
@@ -231,4 +240,26 @@ message CreateRolloutRequest {
   string namespace = 2;
   string name = 3;
   google.protobuf.Struct spec = 4;
+}
+
+message ListContractExamplesResponse {
+  repeated ContractExample examples = 1;
+}
+
+// A held-out task the base model failed and a shipped round's model passed.
+message ContractExample {
+  int32 round = 1;
+  string run = 2;
+  string model = 3; // the Model the round shipped
+  google.protobuf.Timestamp at = 4;
+  string task = 5;
+  string prompt = 6;
+  ExampleAnswer before = 7;
+  ExampleAnswer after = 8;
+}
+
+message ExampleAnswer {
+  string model = 1;
+  string completion = 2;
+  double reward = 3; // the grader's, 0 to 1
 }
