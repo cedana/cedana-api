@@ -20,6 +20,23 @@ service SignIn {
       body: "*"
     };
   }
+  // Emails the person who signs in with login_name a link to their organization's UI, where they
+  // set a new password. The answer is the same whether or not there is such a person, and one
+  // person gets at most one such email a minute.
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/sign-in/password-reset"
+      body: "*"
+    };
+  }
+  // Sets a person's password with the code their invite or reset email carried, and completes the
+  // sign-in the UI started, as SignIn does.
+  rpc SetPassword(SetPasswordRequest) returns (SignInResponse) {
+    option (google.api.http) = {
+      post: "/v1/sign-in/password"
+      body: "*"
+    };
+  }
 }
 
 message SignInRequest {
@@ -30,6 +47,20 @@ message SignInRequest {
 
 message SignInResponse {
   string callback_url = 1; // on the UI, carrying the code it exchanges for the person's token
+}
+
+message RequestPasswordResetRequest {
+  string login_name = 1; // the person's username or email
+}
+
+message SetPasswordRequest {
+  string request = 1; // the sign-in the UI started, as in SignInRequest
+  string person_id = 2; // from the email's link
+  oneof code {
+    string invite_code = 3; // from an invite's link
+    string reset_code = 4; // from a password reset's link
+  }
+  string password = 5;
 }
 
 // What a signed-in member of an organization does. The caller is identified by a token from the
@@ -54,6 +85,24 @@ service Organizations {
       post: "/v1/enrollment-tokens"
       body: "*"
     };
+  }
+  // The organization's people. Each is an admin of it.
+  rpc ListMembers(ListMembersRequest) returns (ListPeopleResponse) {
+    option (google.api.http) = {get: "/v1/people"};
+  }
+  // Invites someone by email: they are emailed a link to the organization's UI, where they set a
+  // password and are signed in, with their email as their username. Inviting someone who has not
+  // yet accepted sends them a new link.
+  rpc InviteMember(InviteMemberRequest) returns (Person) {
+    option (google.api.http) = {
+      post: "/v1/people"
+      body: "*"
+    };
+  }
+  // Removes a person from the organization. The caller cannot remove themselves, so it always
+  // keeps an admin.
+  rpc RemoveMember(RemoveMemberRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/people/{id}"};
   }
 }
 
@@ -327,6 +376,18 @@ message DeleteClusterRequest {
 }
 
 message CreateEnrollmentTokenRequest {}
+
+message ListMembersRequest {}
+
+message InviteMemberRequest {
+  string email = 1;
+  string given_name = 2;
+  string family_name = 3;
+}
+
+message RemoveMemberRequest {
+  string id = 1;
+}
 
 message EnrollRequest {
   string enrollment_token = 1;
@@ -620,6 +681,7 @@ message Person {
   string email = 3;
   string given_name = 4;
   string family_name = 5;
+  bool invited = 6; // invited, and has not yet set a password
 }
 
 message CreateOrganizationRequest {
