@@ -26,7 +26,7 @@ message Operation {
   repeated Stage stages = 15;
   string namespace = 16; // the workload's
   repeated StorageMetric storage_metrics = 17; // what storage reported of each task's checkpoint
-  string owner = 18; // the workload's owner, where the scheduler has one (SLURM)
+  string owner = 18; // the workload's owner, where the scheduler has one (SLURM, a single machine)
   string workload_name = 19; // the workload's, as it was when the operation started
 }
 
@@ -91,4 +91,3 @@ message Stage {
   int64 bytes = 5;
   string error = 6;
 }
-

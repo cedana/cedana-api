@@ -5,13 +5,13 @@ package propagator.v1;
 import "google/protobuf/timestamp.proto";
 
 // A workload is what the user submitted and outlives any one run of it: a Deployment, Job or bare
-// Pod on Kubernetes, a job on SLURM.
+// Pod on Kubernetes, a job on SLURM, a job of the Cedana daemon on a single machine.
 message Workload {
-  string id = 1; // the scheduler's own id: object UID, SLURM job id
+  string id = 1; // the scheduler's own id: object UID, SLURM job id, daemon job id
   string cluster_id = 2;
-  string namespace = 3; // Kubernetes namespace, SLURM account
+  string namespace = 3; // Kubernetes namespace, SLURM account, the job's Unix user on a single machine
   string name = 4;
-  string kind = 5; // the scheduler's word for it: "Deployment", "Job", "Pod", "job"
+  string kind = 5; // the scheduler's word for it: "Deployment", "Job", "Pod", "job", the daemon job's type ("process", "runc")
   string owner = 6; // who submitted it, as the scheduler knows them
   map<string, string> labels = 7;
   WorkloadSettings settings = 8;

@@ -18,7 +18,7 @@ import "google/protobuf/timestamp.proto";
 // live cluster and its checkpoint storage.
 //
 // Each method names the permission the caller needs; the spoke checks it with the cluster's own
-// authorization (Kubernetes RBAC on the cedana.ai group, Unix identity on SLURM).
+// authorization (Kubernetes RBAC on the cedana.ai group, Unix identity on SLURM and a single machine).
 
 service Clusters {
   rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {

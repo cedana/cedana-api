@@ -11,7 +11,7 @@ enum ClusterKind {
   CLUSTER_KIND_UNSPECIFIED = 0;
   CLUSTER_KIND_KUBERNETES = 1;
   CLUSTER_KIND_SLURM = 2;
-  reserved 3;
+  CLUSTER_KIND_MACHINE = 3; // one Linux machine: a cluster of one node, its workloads the daemon's jobs
   reserved "CLUSTER_KIND_STANDALONE";
 }
 
