@@ -188,6 +188,9 @@ message ClusterReleases {
   google.protobuf.Timestamp available_as_of = 5; // when Cedana Cloud last listed them
   string available_error = 6; // why the list is not fresh: Cedana Cloud could not be reached
   repeated NodeRelease nodes = 7;
+  // What the install sets by hand to another version than the release it names: component name,
+  // or "plugins-image", to the version it sets. A release picked for the nodes replaces them.
+  map<string, string> overrides = 8;
 }
 
 message NodeRelease {
