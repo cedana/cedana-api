@@ -38,11 +38,13 @@ service Organizations {
   rpc GetOrganization(GetOrganizationRequest) returns (Organization) {
     option (google.api.http) = {get: "/v1/organization"};
   }
-  // Every cluster the organization enrolled, connected to its gateway now or not.
+  // Every cluster the organization enrolled, with its state. Removed ones only when asked for.
   rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
     option (google.api.http) = {get: "/v1/clusters"};
   }
-  // Removes the cluster's enrollment. Its credential is not renewed again; it works locally as before.
+  // Removes a cluster that is gone without Cedana being uninstalled from it. It stays listed as
+  // removed, with its usage, and its credential is refused from then on: it works locally as
+  // before, and enrolls again only with a new enrollment token.
   rpc DeleteCluster(DeleteClusterRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{id}"};
   }
@@ -57,8 +59,9 @@ service Organizations {
 
 // What a cluster's spoke does.
 service Enrollment {
-  // Trades an enrollment token for the cluster's credential. A cluster that enrolled before, with
-  // the same id and organization, gets a new credential.
+  // Trades an enrollment token for the cluster's credential. A token not used yet enrolls a new
+  // cluster, or one that was removed. A used one enrolls only the cluster it enrolled, again, unless
+  // a person removed that cluster.
   rpc Enroll(EnrollRequest) returns (Credential) {
     option (google.api.http) = {
       post: "/v1/clusters:enroll"
@@ -69,6 +72,14 @@ service Enrollment {
   rpc Renew(RenewRequest) returns (Credential) {
     option (google.api.http) = {
       post: "/v1/clusters:renew"
+      body: "*"
+    };
+  }
+  // Removes the cluster as Cedana is uninstalled from it, with the token it enrolled with. Its
+  // usage stays; installed again with the same token, it enrolls again.
+  rpc Deregister(DeregisterRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/clusters:deregister"
       body: "*"
     };
   }
@@ -263,8 +274,15 @@ message Cluster {
   string kind = 4; // kubernetes, slurm or standalone
   string release = 5; // the Cedana release it last reported
   google.protobuf.Timestamp enrolled_at = 6;
-  google.protobuf.Timestamp last_seen = 7; // when it last enrolled or renewed
+  google.protobuf.Timestamp last_seen = 7; // when it last enrolled, renewed or reported
   ClusterRecord reported = 8; // what it last reported of itself, if it has
+  // connected (seen in the last 15 minutes: a spoke reports every 5), offline (seen in the last 7
+  // days), inactive (not seen for 7 days) or removed. A gateway also knows which clusters are
+  // connected to it now.
+  string state = 9;
+  google.protobuf.Timestamp removed_at = 10;
+  // Who removed it: a person's name, or empty when it removed itself as Cedana was uninstalled.
+  string removed_by = 11;
 }
 
 message EnrollmentToken {
@@ -285,7 +303,9 @@ message Credential {
 
 message GetOrganizationRequest {}
 
-message ListClustersRequest {}
+message ListClustersRequest {
+  bool show_removed = 1; // also list removed clusters, whose usage stays
+}
 
 message ListClustersResponse {
   repeated Cluster clusters = 1;
@@ -304,6 +324,11 @@ message EnrollRequest {
   string kind = 4;
   string release = 5;
   bytes usage_key = 6; // the Ed25519 public key the cluster signs its usage hours with
+}
+
+message DeregisterRequest {
+  string enrollment_token = 1;
+  string cluster_id = 2;
 }
 
 message RenewRequest {
@@ -468,6 +493,7 @@ message ClusterRecord {
   int32 ready_nodes = 3; // with Cedana installed and connected
   int32 gpus = 4;
   map<string, string> versions = 5; // of each component installed, by name
+  bool remote_control = 6; // its people may reach it through the organization's gateway
 }
 
 message ListUsageRequest {
@@ -547,6 +573,7 @@ message ReportedOperation {
 
 message ListStaffClustersRequest {
   string organization_id = 1;
+  bool show_removed = 2;
 }
 
 message CreateSupportTokenRequest {

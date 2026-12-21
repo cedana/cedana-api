@@ -15,19 +15,37 @@ enum ClusterKind {
   reserved "CLUSTER_KIND_STANDALONE";
 }
 
+// Where a cluster stands with Cedana. A spoke answers for itself as connected; a gateway lists
+// every cluster its organization enrolled and has not removed.
+enum ClusterState {
+  CLUSTER_STATE_UNSPECIFIED = 0;
+  // Its spoke is connected to the gateway now, or, for a cluster that does not allow remote
+  // access, it reported to Cedana Cloud in the last 15 minutes.
+  CLUSTER_STATE_CONNECTED = 1;
+  // Not connected, and seen in the last 7 days.
+  CLUSTER_STATE_OFFLINE = 2;
+  // Not seen for 7 days or more.
+  CLUSTER_STATE_INACTIVE = 3;
+}
+
 message Cluster {
   string id = 1; // stable across reinstalls
   string name = 2;
   ClusterKind kind = 3;
-  string release = 4; // the Cedana release the cluster is on
-  bool connected = 5; // gateway only: the spoke is connected now
+  string release = 4; // the Cedana release the cluster is on, or last reported when not connected
+  bool connected = 5; // its spoke answers here now: false for a cluster the gateway cannot reach
   reserved 6;
-  reserved "last_seen";
   repeated string capabilities = 7; // installed and entitled, e.g. "gpu", "token-factory"
   // active or ended, as Cedana Cloud last said (empty if it never has), and when it said so.
   // Ended stops new deployments and scale-ups only.
   string entitlement = 8;
   google.protobuf.Timestamp entitlement_as_of = 9;
+  ClusterState state = 10;
+  // Gateway only: when Cedana Cloud last heard from it (enrolled, renewed or reported).
+  google.protobuf.Timestamp last_seen = 11;
+  // Spoke only: why Cedana Cloud refused the cluster, such as that it was removed from its
+  // organization. Empty while it is enrolled, and when it is not enrolled at all.
+  string enrollment_refused = 12;
 }
 
 message Node {
