@@ -282,7 +282,7 @@ message Cluster {
   string id = 1; // the cluster's own, as its spoke reports it
   string organization_id = 2;
   string name = 3;
-  string kind = 4; // kubernetes, slurm or standalone
+  string kind = 4; // kubernetes, slurm or machine
   string release = 5; // the Cedana release it last reported
   google.protobuf.Timestamp enrolled_at = 6;
   google.protobuf.Timestamp last_seen = 7; // when it last enrolled, renewed or reported
