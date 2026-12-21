@@ -69,7 +69,7 @@ message Lineage {
 }
 
 message LineageCheckpoint {
-  string action = 1;
+  string request_id = 1; // Token Factory's id for the checkpoint it requested
   string name = 2;
   string pod = 3; // namespace/name it was taken from
   string node = 4;
@@ -86,7 +86,7 @@ message Fork {
   string pod = 1; // namespace/name
   string node = 2;
   string checkpoint = 3;
-  string action = 4; // the checkpoint it restored; empty if none was ready
+  string request_id = 4; // the request_id of the checkpoint it restored; empty if none was ready
   map<string, string> labels = 5;
   google.protobuf.Timestamp at = 6;
   bool running = 7;

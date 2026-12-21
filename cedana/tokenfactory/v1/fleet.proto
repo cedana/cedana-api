@@ -154,7 +154,7 @@ message ListMintsResponse {
 // One checkpoint Token Factory asked for.
 message Mint {
   string cluster_id = 1;
-  string action = 2;
+  string request_id = 2; // Token Factory's id for the checkpoint it requested
   string model = 3; // namespace/name
   string name = 4;
   string node = 5;
