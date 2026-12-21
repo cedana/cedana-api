@@ -193,6 +193,9 @@ message ListNodesResponse {
 message GetAccessRequest {
   string cluster = 1;
   string namespace = 2;
+  // Who owns what the permissions are for, e.g. a workload's owner: on SLURM a job's owner may act
+  // on their own job. Empty for anything in the namespace.
+  string owner = 3;
 }
 
 message Access {
@@ -236,6 +239,9 @@ message ListCheckpointsRequest {
 message ListCheckpointsResponse {
   repeated Checkpoint checkpoints = 1;
   string next_page_token = 2;
+  // Every checkpoint that matches, on every page. Set only when the caller may list all of them;
+  // unset when the list is filtered to what the caller may get.
+  optional int32 total = 3;
 }
 
 message GetCheckpointRequest {
@@ -278,6 +284,9 @@ message ListOperationsRequest {
 message ListOperationsResponse {
   repeated Operation operations = 1;
   string next_page_token = 2;
+  // Every operation that matches, on every page. Set only when the caller may list all of them;
+  // unset when the list is filtered to what the caller may get.
+  optional int32 total = 3;
 }
 
 message GetOperationRequest {
