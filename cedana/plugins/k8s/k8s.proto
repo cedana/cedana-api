@@ -9,7 +9,7 @@ message Pod {
   string Name = 2;
   string Namespace = 3;
   string UID = 4;
-  bool RootfsOnly = 5;
+  reserved 5; // rootfs checkpoints, removed
 
   repeated plugins.containerd.Containerd Containerd = 101;
   // Can add additional high-level runtimes here

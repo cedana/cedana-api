@@ -17,8 +17,9 @@ import "propagator/v1/workload.proto";
 // cluster connected to it, by forwarding each call to that cluster's spoke. Answers come from the
 // live cluster and its checkpoint storage.
 //
-// Each method names the permission the caller needs; the spoke checks it with the cluster's own
-// authorization (Kubernetes RBAC on the cedana.ai group, Unix identity on SLURM and a single machine).
+// Each method needs a permission ("<verb> <resource>", as GetAccess lists the caller's); the spoke
+// checks it with the cluster's own authorization (Kubernetes RBAC on the cedana.ai group, Unix
+// identity on SLURM and a single machine).
 
 service Clusters {
   rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
@@ -205,7 +206,7 @@ enum NodeReleaseState {
   NODE_RELEASE_STATE_UPGRADING = 3;
   NODE_RELEASE_STATE_FAILED = 4; // tried again once the release is picked again
   NODE_RELEASE_STATE_DISCONNECTED = 5; // its helper is not connected
-  NODE_RELEASE_STATE_MANUAL = 6; // it upgrades with its install only, as SLURM's nodes do
+  NODE_RELEASE_STATE_MANUAL = 6; // it upgrades with its install only, as the nodes of SLURM and a single machine do
 }
 
 message ListUsageHoursRequest {

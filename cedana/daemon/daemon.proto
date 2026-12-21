@@ -277,7 +277,7 @@ message GetResp {
 }
 
 message ListReq {
-  bool Remote = 1; // include jobs from remote hosts
+  bool Remote = 1; // include the jobs of every host in the daemon's database, not only this one's
   repeated string JIDs = 2; // list specific jobs by JID
 }
 
