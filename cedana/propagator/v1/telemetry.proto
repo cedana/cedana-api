@@ -30,6 +30,7 @@ message LogRecord {
   string operation_id = 7; // empty when it was not logged for an operation
   string trace_id = 8; // hex, when it was logged in a span
   string span_id = 9;
+  string id = 10; // unique in the cluster, and a place to read on from (ListLogs's page_token)
 }
 
 enum SpanStatus {

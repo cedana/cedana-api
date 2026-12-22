@@ -524,10 +524,10 @@
    "propagator.v1.ListLogsResponse": {
     "properties": {
      "nextPageToken": {
+      "description": "Empty when there are no more now. To follow logs as they come, ask again for the oldest first from a few seconds before the last record, as components send theirs that far apart, and drop the records already read by their ids.",
       "type": "string"
      },
      "records": {
-      "description": "newest first",
       "items": {
        "$ref": "#/components/schemas/propagator.v1.LogRecord"
       },
@@ -650,6 +650,10 @@
      "body": {
       "type": "string"
      },
+     "id": {
+      "description": "unique in the cluster, and a place to read on from (ListLogs's page_token)",
+      "type": "string"
+     },
      "node": {
       "type": "string"
      },
@@ -673,6 +677,95 @@
      },
      "traceId": {
       "description": "hex, when it was logged in a span",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.LogsSummary": {
+    "properties": {
+     "buckets": {
+      "description": "The records every filter matches over that time, in equal parts, earliest first; parts without any are left out.",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.LogsSummary.Bucket"
+      },
+      "type": "array"
+     },
+     "endTime": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "nodes": {
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.LogsSummary.ValueCount"
+      },
+      "type": "array"
+     },
+     "partial": {
+      "description": "There were too many records to look at all of them: the counts are of fewer than there are.",
+      "type": "boolean"
+     },
+     "services": {
+      "description": "Each filter's own values, the most first, counted with every filter but that one: what choosing another value would list.",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.LogsSummary.ValueCount"
+      },
+      "type": "array"
+     },
+     "severities": {
+      "description": "lowest first; min_severity counts as this filter's too",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.LogsSummary.SeverityCount"
+      },
+      "type": "array"
+     },
+     "startTime": {
+      "description": "When the first and the last record matched were logged.",
+      "format": "date-time",
+      "type": "string"
+     },
+     "total": {
+      "description": "of the records every filter matches",
+      "format": "int64",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.LogsSummary.Bucket": {
+    "properties": {
+     "severities": {
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.LogsSummary.SeverityCount"
+      },
+      "type": "array"
+     },
+     "start": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.LogsSummary.SeverityCount": {
+    "properties": {
+     "count": {
+      "format": "int64",
+      "type": "string"
+     },
+     "value": {
+      "$ref": "#/components/schemas/propagator.v1.Severity"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.LogsSummary.ValueCount": {
+    "properties": {
+     "count": {
+      "format": "int64",
+      "type": "string"
+     },
+     "value": {
       "type": "string"
      }
     },
@@ -741,7 +834,7 @@
       "type": "boolean"
      },
      "ready": {
-      "description": "its Cedana helper (its node agent on SLURM and a single machine) is connected",
+      "description": "its Cedana helper is connected",
       "type": "boolean"
      },
      "up": {
@@ -5175,9 +5268,12 @@
      },
      {
       "in": "query",
-      "name": "node",
+      "name": "nodes",
       "schema": {
-       "type": "string"
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       }
      },
      {
@@ -5205,7 +5301,7 @@
       }
      },
      {
-      "description": "in the body, ignoring case",
+      "description": "in the body or an attribute's value, ignoring case",
       "in": "query",
       "name": "contains",
       "schema": {
@@ -5213,7 +5309,7 @@
       }
      },
      {
-      "description": "100 when unset or over 500",
+      "description": "100 when unset or over 1000",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -5222,7 +5318,7 @@
       }
      },
      {
-      "description": "The `nextPageToken` of the page before; empty for the first.",
+      "description": "The next_page_token of the page before, or the id of any record: the page starts after it, in the order asked for. So a list reads on from any of its records, in either direction.",
       "in": "query",
       "name": "pageToken",
       "schema": {
@@ -5230,11 +5326,39 @@
       }
      },
      {
-      "description": "the Cedana binary or plugin that logged it, as a record names it",
+      "description": "the components that logged it, as a record names them",
       "in": "query",
-      "name": "service",
+      "name": "services",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "description": "exactly these",
+      "in": "query",
+      "name": "severities",
+      "schema": {
+       "items": {
+        "$ref": "#/components/schemas/propagator.v1.Severity"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "traceId",
       "schema": {
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "oldestFirst",
+      "schema": {
+       "type": "boolean"
       }
      }
     ],
@@ -5260,7 +5384,134 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Lists Cedana's log records, newest first",
+    "summary": "Lists Cedana's log records, newest or oldest first",
+    "tags": [
+     "Telemetry"
+    ]
+   }
+  },
+  "/v1/clusters/{cluster}/logs:summary": {
+   "get": {
+    "description": "They show what a list of the same filters holds, and what each filter can be changed to. Needs \"list logs\".",
+    "operationId": "Telemetry_SummarizeLogs",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "The operation's id.",
+      "in": "query",
+      "name": "operationId",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "nodes",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "startTime",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "endTime",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "minSeverity",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.Severity"
+      }
+     },
+     {
+      "in": "query",
+      "name": "contains",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "services",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "severities",
+      "schema": {
+       "items": {
+        "$ref": "#/components/schemas/propagator.v1.Severity"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "traceId",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "how many parts to count the time in; 60 when unset, 200 at most",
+      "in": "query",
+      "name": "buckets",
+      "schema": {
+       "format": "int32",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.LogsSummary"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Counts log records by component, node, severity and time",
     "tags": [
      "Telemetry"
     ]

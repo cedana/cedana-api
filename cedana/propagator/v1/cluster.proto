@@ -55,7 +55,7 @@ message Cluster {
 message Node {
   string name = 1;
   string cluster_id = 2;
-  bool ready = 3; // its Cedana helper (its node agent on SLURM and a single machine) is connected
+  bool ready = 3; // its Cedana helper is connected
   string arch = 4;
   string instance_type = 5;
   bool preemptible = 6; // spot or otherwise reclaimable

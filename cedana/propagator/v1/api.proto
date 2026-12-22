@@ -178,9 +178,14 @@ service Releases {
 
 // Cedana's logs and traces from the cluster's nodes, kept in the spoke.
 service Telemetry {
-  // Lists Cedana's log records, newest first. Needs "list logs".
+  // Lists Cedana's log records, newest or oldest first. Needs "list logs".
   rpc ListLogs(ListLogsRequest) returns (ListLogsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/logs"};
+  }
+  // Counts log records by component, node, severity and time. They show what a list of the same
+  // filters holds, and what each filter can be changed to. Needs "list logs".
+  rpc SummarizeLogs(SummarizeLogsRequest) returns (LogsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/logs:summary"};
   }
   // Lists the trace spans of an operation, or of one trace. Needs "list logs".
   rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
@@ -414,23 +419,77 @@ message DeletePolicyRequest {
   string namespace = 3;
 }
 
+// Every filter set must match; one with several values matches any of them.
 message ListLogsRequest {
   string cluster = 1;
   string operation_id = 2;
-  string node = 3;
+  repeated string nodes = 3;
   // Records from start up to, not including, end; either may be unset.
   google.protobuf.Timestamp start_time = 4;
   google.protobuf.Timestamp end_time = 5;
   Severity min_severity = 6;
-  string contains = 7; // in the body, ignoring case
-  int32 page_size = 8; // 100 when unset or over 500
+  string contains = 7; // in the body or an attribute's value, ignoring case
+  int32 page_size = 8; // 100 when unset or over 1000
+  // The next_page_token of the page before, or the id of any record: the page starts after it, in
+  // the order asked for. So a list reads on from any of its records, in either direction.
   string page_token = 9;
-  string service = 10; // the Cedana binary or plugin that logged it, as a record names it
+  repeated string services = 10; // the components that logged it, as a record names them
+  repeated Severity severities = 11; // exactly these
+  string trace_id = 12;
+  bool oldest_first = 13;
 }
 
 message ListLogsResponse {
-  repeated LogRecord records = 1; // newest first
+  repeated LogRecord records = 1;
+  // Empty when there are no more now. To follow logs as they come, ask again for the oldest first
+  // from a few seconds before the last record, as components send theirs that far apart, and drop
+  // the records already read by their ids.
   string next_page_token = 2;
+}
+
+// The filters are ListLogs's.
+message SummarizeLogsRequest {
+  string cluster = 1;
+  string operation_id = 2;
+  repeated string nodes = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  Severity min_severity = 6;
+  string contains = 7;
+  repeated string services = 8;
+  repeated Severity severities = 9;
+  string trace_id = 10;
+  int32 buckets = 11; // how many parts to count the time in; 60 when unset, 200 at most
+}
+
+message LogsSummary {
+  int64 total = 1; // of the records every filter matches
+  // Each filter's own values, the most first, counted with every filter but that one: what
+  // choosing another value would list.
+  repeated ValueCount services = 2;
+  repeated ValueCount nodes = 3;
+  repeated SeverityCount severities = 4; // lowest first; min_severity counts as this filter's too
+  // When the first and the last record matched were logged.
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  // The records every filter matches over that time, in equal parts, earliest first; parts
+  // without any are left out.
+  repeated Bucket buckets = 7;
+  // There were too many records to look at all of them: the counts are of fewer than there are.
+  bool partial = 8;
+
+  message ValueCount {
+    string value = 1;
+    int64 count = 2;
+  }
+  message SeverityCount {
+    Severity value = 1;
+    int64 count = 2;
+  }
+  message Bucket {
+    google.protobuf.Timestamp start = 1;
+    repeated SeverityCount severities = 2;
+  }
 }
 
 message ListSpansRequest {
