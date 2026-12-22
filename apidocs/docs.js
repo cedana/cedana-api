@@ -26,8 +26,9 @@ Scalar.createApiReference("#docs", {
   defaultHttpClient: { targetKey: "shell", clientKey: "curl" },
   hideModels: true,
   documentDownloadType: "json",
-  // What reaches Scalar's own services.
+  // What reaches Scalar's own services, or hands the page to an AI's.
   telemetry: false,
+  hideOpenInAiLinks: true,
   hideClientButton: true,
   showDeveloperTools: "never",
   agent: { disabled: true },
