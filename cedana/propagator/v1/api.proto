@@ -127,7 +127,8 @@ service Operations {
 
 // Which workloads are checkpointed without anyone asking, when, and which checkpoints are kept.
 service Policies {
-  // Lists the checkpoint policies. Needs "list policies".
+  // Lists the checkpoint policies. Shows those the caller may see: all with "list policies", else
+  // each one they may "get".
   rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/policies"};
   }
@@ -178,16 +179,18 @@ service Releases {
 
 // Cedana's logs and traces from the cluster's nodes, kept in the spoke.
 service Telemetry {
-  // Lists Cedana's log records, newest or oldest first. Needs "list logs".
+  // Lists Cedana's log records, newest or oldest first. Needs "list logs": in the operation's
+  // namespace for the logs of one operation, else across the cluster.
   rpc ListLogs(ListLogsRequest) returns (ListLogsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/logs"};
   }
   // Counts log records by component, node, severity and time. They show what a list of the same
-  // filters holds, and what each filter can be changed to. Needs "list logs".
+  // filters holds, and what each filter can be changed to. Needs what listing them does.
   rpc SummarizeLogs(SummarizeLogsRequest) returns (LogsSummary) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/logs:summary"};
   }
-  // Lists the trace spans of an operation, or of one trace. Needs "list logs".
+  // Lists the trace spans of an operation, or of one trace. Needs "list logs": in the operation's
+  // namespace when one is named, else across the cluster.
   rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/spans"};
   }

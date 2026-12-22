@@ -5246,7 +5246,7 @@
   },
   "/v1/clusters/{cluster}/logs": {
    "get": {
-    "description": "Needs \"list logs\".",
+    "description": "Needs \"list logs\": in the operation's namespace for the logs of one operation, else across the cluster.",
     "operationId": "Telemetry_ListLogs",
     "parameters": [
      {
@@ -5392,7 +5392,7 @@
   },
   "/v1/clusters/{cluster}/logs:summary": {
    "get": {
-    "description": "They show what a list of the same filters holds, and what each filter can be changed to. Needs \"list logs\".",
+    "description": "They show what a list of the same filters holds, and what each filter can be changed to. Needs what listing them does.",
     "operationId": "Telemetry_SummarizeLogs",
     "parameters": [
      {
@@ -7577,7 +7577,7 @@
   },
   "/v1/clusters/{cluster}/policies": {
    "get": {
-    "description": "Needs \"list policies\".",
+    "description": "Shows those the caller may see: all with \"list policies\", else each one they may \"get\".",
     "operationId": "Policies_ListPolicies",
     "parameters": [
      {
@@ -8258,7 +8258,7 @@
   },
   "/v1/clusters/{cluster}/spans": {
    "get": {
-    "description": "Needs \"list logs\".",
+    "description": "Needs \"list logs\": in the operation's namespace when one is named, else across the cluster.",
     "operationId": "Telemetry_ListSpans",
     "parameters": [
      {
