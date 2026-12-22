@@ -3,6 +3,7 @@ syntax = "proto3";
 package propagator.v1;
 
 import "propagator/v1/checkpoint.proto";
+import "propagator/v1/cluster.proto";
 import "propagator/v1/operation.proto";
 import "propagator/v1/workload.proto";
 
@@ -47,6 +48,9 @@ message NodeHello {
   bool restore_reports = 5;
   string release = 6; // the picked release the node runs; empty for the one its install names
   bool upgrades = 7; // it takes Work.release
+  // The node's NVIDIA GPUs, as its driver lists them. The spoke takes a GPU's memory from here where
+  // the cluster does not say it, as on SLURM. Sent in a second hello when the driver loads later.
+  repeated Gpu gpus = 8;
 }
 
 // Something for the node to do. The node answers with NodeMessage.operation until it ends.

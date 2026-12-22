@@ -72,6 +72,6 @@ message Node {
 
 message Gpu {
   string model = 1;
-  int64 memory_bytes = 2; // 0 when not known: SLURM does not say it
+  int64 memory_bytes = 2; // 0 when neither the cluster nor the node says it
   string uuid = 3;
 }
