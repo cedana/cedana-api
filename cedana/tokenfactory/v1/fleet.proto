@@ -32,7 +32,8 @@ service Fleet {
   rpc ListDecisions(ListDecisionsRequest) returns (ListDecisionsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/decisions"};
   }
-  // Every checkpoint Token Factory asked for whose data has not been deleted, newest first.
+  // The checkpoints Token Factory asked for whose data has not been deleted, newest first, among the
+  // newest 1000 it asked for.
   rpc ListMints(ClusterRequest) returns (ListMintsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/mints"};
   }
@@ -82,7 +83,7 @@ message GPUNode {
   int32 gpus = 4;
   double gpu_memory_mb = 5; // per GPU; 0 if unknown
   double disk_bytes = 6; // the kubelet's filesystem, where node-local checkpoints land
-  // cedana.ai/ready label set, and the node ready and schedulable.
+  // Its Cedana helper is connected to the spoke, and the node ready and schedulable.
   bool ready = 7;
   bool schedulable = 8;
 }
@@ -104,7 +105,7 @@ message InfraNode {
   double disk_bytes = 8;
   int32 pods = 9;
   bool ready = 10;
-  bool cedana = 11; // the cedana runtime is up on it
+  bool cedana = 11; // its Cedana helper is connected to the spoke
   bool schedulable = 12;
   repeated string taints = 13;
   string kubelet = 14;
@@ -200,7 +201,9 @@ message ModelOperation {
   string checkpoint = 6; // checkpoint name
   string path = 7; // the checkpoint: written by a checkpoint, read by its restores
   string node = 8; // where the checkpoint was taken
-  string result = 9; // success, failure, fallback (the restore failed and it started fresh), running
+  // success, failure, fallback (the restore failed and it started fresh), unconfirmed (it started
+  // without its runtime confirming the restore), running
+  string result = 9;
   double duration_ns = 10;
   double pause_ns = 11; // checkpoints: time the workload was held
   double bytes = 12;

@@ -34,9 +34,9 @@ message PolicyTrigger {
   }
 }
 
-// A maintenance trigger checkpoints before the window it schedules, and before any maintenance the
-// cluster schedules itself (SLURM's MAINT reservations) on a node the workload runs on. With no
-// schedule, it follows only the cluster's own.
+// A maintenance trigger checkpoints as the window it schedules begins, and 15 minutes before any
+// maintenance the cluster schedules itself (SLURM's MAINT reservations) on a node the workload runs
+// on. With no schedule, it follows only the cluster's own.
 message MaintenanceWindow {
   string schedule = 1; // cron expression for the start; empty for the cluster's own maintenance only
   google.protobuf.Duration duration = 2; // required with a schedule

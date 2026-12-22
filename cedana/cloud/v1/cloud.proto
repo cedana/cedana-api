@@ -6,8 +6,9 @@ import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
-// Cedana Cloud: the one service every installation knows, at a fixed URL. It holds who the
-// organizations are and which clusters they enrolled. Nothing a cluster does locally waits for it.
+// Cedana Cloud: the one service every enrolled cluster knows, at a fixed URL. It holds who the
+// organizations are and which clusters they enrolled. Nothing a cluster does locally waits for it,
+// except checkpoints and restores in cedana:// storage, which are Cedana Cloud's own files.
 
 // Signing in, for the UI's own sign-in page: the sign-in service holds the accounts and issues the
 // tokens, and none of its pages are shown. Called without a token.
@@ -75,7 +76,8 @@ service Organizations {
   }
   // Removes a cluster that is gone without Cedana being uninstalled from it. It stays listed as
   // removed, with its usage, and its credential is refused from then on: it works locally as
-  // before, and enrolls again only with a new enrollment token.
+  // before, but no longer reaches its cedana:// files or gets new binaries, and enrolls again only
+  // with a new enrollment token.
   rpc DeleteCluster(DeleteClusterRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{id}"};
   }
@@ -134,8 +136,10 @@ service Enrollment {
   }
 }
 
-// Cedana's binaries and plugins. A spoke calls it with its cluster's credential and serves the
-// same routes inside its cluster from a cache, so nodes ask their spoke and never Cedana Cloud.
+// Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential
+// and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them
+// from their spoke. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with
+// the enrollment token.)
 // The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch
 // and build as query parameters; it answers the bytes or a redirect to them.
 service Registry {
@@ -149,8 +153,9 @@ service Registry {
   }
 }
 
-// Files in Cedana's own storage (cedana://), kept per organization. Called with the cluster's
-// credential; the spoke passes its nodes' calls on.
+// Files in Cedana's own storage (cedana://), an S3 bucket of Cedana's, kept per organization. Called
+// with the cluster's credential; the spoke passes its nodes' calls on. The data itself goes straight
+// between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.
 service Storage {
   // Where to GET the file from, for a short while.
   rpc CreateDownload(FileRequest) returns (FileURL) {
@@ -206,9 +211,8 @@ service Storage {
 }
 
 // What a cluster tells Cedana about itself, with its credential. Sending is never waited for by
-// anything the cluster does; a record sent twice is kept once. Cedana's own logs, traces and
-// metrics are not records: they are POSTed as OpenTelemetry over HTTP under /otlp/, with the same
-// credential, by the spoke for its nodes.
+// anything the cluster does; a record sent twice is kept once. The nodes' logs and traces are not
+// reported: their spoke keeps them (see propagator.v1's Telemetry).
 service Reporting {
   // Answers the organization's entitlement as of now.
   rpc Report(ReportRequest) returns (ReportResponse) {
@@ -225,14 +229,17 @@ service Reporting {
 
 // What Cedana staff do, with the staff token.
 service Staff {
-  // Where to PUT a binary that a release build made, under its version and as the latest.
+  // Where to PUT a binary, under its version and as the latest of its build. Also for a CI job of the
+  // repository that builds it, with the job's GitHub Actions token: any of its branches for an alpha
+  // build, its tags for a release one. Jobs of a releaser (cedana-marshal's main) publish any.
   rpc CreateBinaryUpload(CreateBinaryUploadRequest) returns (BinaryUpload) {
     option (google.api.http) = {
       post: "/v1/staff/registry/uploads"
       body: "*"
     };
   }
-  // Records a release, once its builds are on the release channel. Publishing one again replaces it.
+  // Records a release, once its builds are on the release channel: staff, or a releaser's CI job.
+  // Publishing one again replaces it.
   rpc PublishRelease(Release) returns (Release) {
     option (google.api.http) = {
       post: "/v1/staff/registry/releases"
@@ -332,7 +339,7 @@ message Cluster {
   string organization_id = 2;
   string name = 3;
   string kind = 4; // kubernetes, slurm or machine
-  string release = 5; // the Cedana release it last reported
+  string release = 5; // its spoke's version, as it last enrolled or renewed with
   google.protobuf.Timestamp enrolled_at = 6;
   google.protobuf.Timestamp last_seen = 7; // when it last enrolled, renewed or reported
   ClusterRecord reported = 8; // what it last reported of itself, if it has
@@ -418,7 +425,7 @@ message ListBinariesRequest {
   repeated string names = 1; // each a file's name, or name@version for one version of it
   string release = 2; // the Cedana release asking: the version of the files that release itself made
   string arch = 3; // amd64 when empty
-  string build = 4; // release when empty, or alpha
+  string build = 4; // release when empty, or alpha, which falls back to the release of that version
 }
 
 message ListBinariesResponse {
@@ -534,7 +541,7 @@ message Record {
 // A checkpoint or restore that ended, without anything of the workload's own data.
 message OperationRecord {
   string kind = 1; // checkpoint or restore
-  string trigger = 2; // manual, policy, preemption, maintenance or declarative
+  string trigger = 2; // manual, interval, preemption, maintenance, declarative or token_factory
   string state = 3; // succeeded, failed, cancelled, timed_out or unconfirmed
   string namespace = 4;
   string workload = 5;
@@ -575,7 +582,7 @@ message SignedUsageHour {
 
 // The cluster as it is now.
 message ClusterRecord {
-  string release = 1;
+  string release = 1; // the spoke's version
   int32 nodes = 2;
   int32 ready_nodes = 3; // with Cedana installed and connected
   int32 gpus = 4;

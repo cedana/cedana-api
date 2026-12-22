@@ -30,7 +30,7 @@ enum CheckpointState {
   CHECKPOINT_STATE_WRITING = 1;
   CHECKPOINT_STATE_READY = 2;
   CHECKPOINT_STATE_FAILED = 3; // partial data; never restored from
-  CHECKPOINT_STATE_DEPRECATED = 4; // kept, but declarative restore skips it
+  CHECKPOINT_STATE_DEPRECATED = 4; // kept, and restored by id, but declarative restore skips it
 }
 
 // Where the checkpoint came from, kept so it can be restored after the source is gone.
@@ -74,9 +74,9 @@ enum StorageTier {
   STORAGE_TIER_OBJECT = 4; // such as cedana:// and s3://
 }
 
-// Everything that wrote the checkpoint, checked before a restore touches anything.
 // One component's part of a checkpoint ("cedana", "criu", "gpu", a plugin), or that component on
-// a node. A restore compares each part of the checkpoint with the same component on the node.
+// a node. A restore compares each part of the checkpoint with the same component on the node, before
+// it touches anything.
 message Part {
   // What the part's data looks like, declared by the component itself and raised only when older
   // releases of it cannot read what it writes. A node restores a part whose format is its own or
@@ -93,24 +93,25 @@ message Fact {
 }
 
 // A deprecated checkpoint is kept and can still be restored by id, but declarative restore and
-// "the latest" skip it. Only a person deprecates one.
+// "the latest" skip it. A person deprecates one; Token Factory, its own whose restore failed.
 message Deprecation {
   google.protobuf.Timestamp at = 1;
   string by = 2;
 }
 
 // Whether a checkpoint can be restored, as each connected node judges it by the rules its release
-// ships with. A fact with no rule, or one a side does not report, never refuses a restore. A
-// restore is refused by the API exactly when the node it would run on is not restorable here.
+// ships with. A fact with no rule, or one a side does not report, never refuses a restore. The API
+// refuses a restore exactly when the node it would run on has blocks here, or, with no node named,
+// when every node has. A node that could not be asked is left to try.
 message Compatibility {
-  bool restorable = 1; // on at least one node
+  bool restorable = 1; // the API would not refuse it, on the node it picks
   reserved 2;
   repeated NodeCompatibility nodes = 3;
 }
 
 message NodeCompatibility {
   string node = 1;
-  bool restorable = 2;
+  bool restorable = 2; // it was asked, and nothing blocks it
   repeated string blocks = 3; // why not, each naming the fact and both values
   repeated string warnings = 4; // what may go wrong, without refusing
   string error = 5; // the node could not be asked

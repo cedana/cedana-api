@@ -4,8 +4,9 @@ package propagator.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// Cedana's own logs and traces, as the nodes sent them to their spoke. They never leave the
-// cluster: the spoke keeps them for 30 days, or less when its size cap is reached.
+// Cedana's own logs and traces, as the nodes sent them to their spoke. They are kept only in the
+// cluster: the spoke keeps them for 30 days, or less when its size cap is reached, and sends them
+// nowhere. Whoever may list logs reads them, through the gateway too.
 
 // OpenTelemetry's severity numbers, each the lowest of its range: a record's severity is the range
 // its number falls in.

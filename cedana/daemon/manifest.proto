@@ -35,7 +35,7 @@ message Part {
   reserved "OldestFormat";
   string Version = 3; // the release of the component, shown only
   // What else is known, by name: for "cedana" the "cpu.arch" and "kernel.release", for "gpu" the
-  // "driver.version", "cuda.versions", "checksum" of the state and the "parent" of a delta. A fact
+  // "driver.version", "cuda.version", "checksum" of the state and the "parent" of a delta. A fact
   // one side does not report is not compared.
   map<string, Fact> Facts = 4;
 }

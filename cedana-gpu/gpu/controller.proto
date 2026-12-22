@@ -69,7 +69,7 @@ message VerifySummary {
   uint64 Mismatched = 4; // re-hashed and different, or extent changed (restore only)
   uint64 Unverified = 5; // expected but never restored (restore only)
   uint64 Unhashed = 6; // restored but absent from the sidecar: older image, or VERIFY_OFF at dump (restore only)
-  uint64 Excluded = 7; // regions skipped by design (non-coverage documented in docs/gpu-state-verification.md)
+  uint64 Excluded = 7; // regions skipped by design; not counted yet, always 0
   uint64 Bytes = 8; // bytes hashed
   string Hasher = 9; // SHA-256 of the device hash kernel source that produced the digests
   bool Incomparable = 10; // sidecar was produced by a different hash kernel or chunk geometry (restore only)
