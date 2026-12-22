@@ -16,6 +16,19 @@ message Workload {
   map<string, string> labels = 7;
   WorkloadSettings settings = 8;
   repeated Execution executions = 9; // current ones; history comes from operations
+  // Set when its settings name a checkpoint: what its next execution starts from.
+  RestoreSource restores_from = 10;
+}
+
+// The checkpoint a new execution would start from now: the newest ready one of the name the
+// workload's settings give. Whether a node can restore it is GetCompatibility's to say.
+message RestoreSource {
+  string namespace = 1; // the name's
+  string name = 2;
+  // That checkpoint. With none ready, the newest of the name, from which nothing starts. Empty when
+  // there is none, or the caller may not see it.
+  string checkpoint_id = 3;
+  bool ready = 4; // false: a new execution starts fresh
 }
 
 // One run of a workload: a pod, one run of a SLURM job (it gets a new one after a requeue), one
@@ -27,6 +40,7 @@ message Execution {
   google.protobuf.Timestamp started_at = 4;
   repeated Task tasks = 5;
   string restored_from = 6; // checkpoint id, when this execution began as a restore
+  string restored_from_name = 9; // that checkpoint's name, while the cluster has it
   string name = 7; // the scheduler's name for this run, e.g. the pod's name
   string message = 8; // why it is pending or failed, in the scheduler's words
 }

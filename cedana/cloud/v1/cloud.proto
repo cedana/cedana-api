@@ -67,10 +67,11 @@ message SetPasswordRequest {
 // What a signed-in member of an organization does. The caller is identified by a token from the
 // sign-in service; their organization is the one that token names.
 service Organizations {
+  // Returns the caller's organization, what it may use, and whether its agreement is active.
   rpc GetOrganization(GetOrganizationRequest) returns (Organization) {
     option (google.api.http) = {get: "/v1/organization"};
   }
-  // Every cluster the organization enrolled, with its state. Removed ones only when asked for.
+  // Lists every cluster the organization enrolled, with its state. Removed ones only when asked for.
   rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
     option (google.api.http) = {get: "/v1/clusters"};
   }
@@ -88,7 +89,7 @@ service Organizations {
       body: "*"
     };
   }
-  // The organization's people. Each is an admin of it.
+  // Lists the organization's people. Each is an admin of it.
   rpc ListMembers(ListMembersRequest) returns (ListPeopleResponse) {
     option (google.api.http) = {get: "/v1/people"};
   }
@@ -143,11 +144,11 @@ service Enrollment {
 // The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch
 // and build as query parameters; it answers the bytes or a redirect to them.
 service Registry {
-  // What the registry has of each name. A name it has nothing of is left out.
+  // Lists the versions the registry has of each binary. A name it has nothing of is left out.
   rpc ListBinaries(ListBinariesRequest) returns (ListBinariesResponse) {
     option (google.api.http) = {get: "/v1/registry/binaries"};
   }
-  // Cedana's releases, newest first, each with the versions of the components made to go with it.
+  // Lists Cedana's releases, newest first, each with the versions of the components made to go with it.
   rpc ListReleases(ListReleasesRequest) returns (ListReleasesResponse) {
     option (google.api.http) = {get: "/v1/registry/releases"};
   }
@@ -157,51 +158,54 @@ service Registry {
 // with the cluster's credential; the spoke passes its nodes' calls on. The data itself goes straight
 // between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.
 service Storage {
-  // Where to GET the file from, for a short while.
+  // Returns a URL to GET a file from, good for a short while.
   rpc CreateDownload(FileRequest) returns (FileURL) {
     option (google.api.http) = {
       post: "/v1/storage/files:download"
       body: "*"
     };
   }
-  // Where to PUT the file, for a short while.
+  // Returns a URL to PUT a file to, good for a short while.
   rpc CreateUpload(FileRequest) returns (FileURL) {
     option (google.api.http) = {
       post: "/v1/storage/files:upload"
       body: "*"
     };
   }
+  // Deletes a file.
   rpc DeleteFile(FileRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/storage/files:delete"
       body: "*"
     };
   }
-  // The names directly under a path. Empty for a path that is a file or does not exist.
+  // Lists the names directly under a path. Empty for a path that is a file or does not exist.
   rpc ListFiles(FileRequest) returns (ListFilesResponse) {
     option (google.api.http) = {get: "/v1/storage/files"};
   }
-  // A file too big for one PUT (over 5 GB) is sent in parts: the upload is started, each part
-  // PUT to its own URL, and the upload completed with the parts' ETags, or aborted.
+  // Starts an upload in parts, for a file too big for one PUT (over 5 GB). Each part is PUT to its own
+  // URL, and the upload completed with the parts' ETags, or aborted.
   rpc StartMultipartUpload(FileRequest) returns (MultipartUpload) {
     option (google.api.http) = {
       post: "/v1/storage/files:startMultipart"
       body: "*"
     };
   }
-  // Where to PUT one part, for a short while.
+  // Returns a URL to PUT one part to, good for a short while.
   rpc CreatePartUpload(PartRequest) returns (FileURL) {
     option (google.api.http) = {
       post: "/v1/storage/files:uploadPart"
       body: "*"
     };
   }
+  // Completes an upload in parts.
   rpc CompleteMultipartUpload(CompleteMultipartRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/storage/files:completeMultipart"
       body: "*"
     };
   }
+  // Aborts an upload in parts, and drops those already sent.
   rpc AbortMultipartUpload(MultipartUpload) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/storage/files:abortMultipart"
@@ -214,14 +218,15 @@ service Storage {
 // anything the cluster does; a record sent twice is kept once. The nodes' logs and traces are not
 // reported: their spoke keeps them (see propagator.v1's Telemetry).
 service Reporting {
-  // Answers the organization's entitlement as of now.
+  // Reports what a cluster did: ended operations, closed usage hours and the cluster itself. Answers the
+  // organization's entitlement as of now.
   rpc Report(ReportRequest) returns (ReportResponse) {
     option (google.api.http) = {
       post: "/v1/reports"
       body: "*"
     };
   }
-  // The caller's organization's usage by day, for a signed-in member.
+  // Returns the usage of the caller's organization, by day and cluster.
   rpc ListUsage(ListUsageRequest) returns (ListUsageResponse) {
     option (google.api.http) = {get: "/v1/usage"};
   }

@@ -1,0 +1,1721 @@
+{
+ "components": {
+  "schemas": {
+   "cloud.v1.Binary": {
+    "properties": {
+     "checksum": {
+      "description": "CRC32 of the file, as the build recorded it",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "publishedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "size": {
+      "format": "int64",
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Cluster": {
+    "properties": {
+     "enrolledAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "id": {
+      "description": "the cluster's own, as its spoke reports it",
+      "type": "string"
+     },
+     "kind": {
+      "description": "kubernetes, slurm or machine",
+      "type": "string"
+     },
+     "lastSeen": {
+      "description": "when it last enrolled, renewed or reported",
+      "format": "date-time",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "organizationId": {
+      "type": "string"
+     },
+     "release": {
+      "description": "its spoke's version, as it last enrolled or renewed with",
+      "type": "string"
+     },
+     "removedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "removedBy": {
+      "description": "Who removed it: a person's name, or empty when it removed itself as Cedana was uninstalled.",
+      "type": "string"
+     },
+     "reported": {
+      "$ref": "#/components/schemas/cloud.v1.ClusterRecord",
+      "description": "what it last reported of itself, if it has"
+     },
+     "state": {
+      "description": "connected (seen in the last 15 minutes: a spoke reports every 5), offline (seen in the last 7 days), inactive (not seen for 7 days) or removed. A gateway also knows which clusters are connected to it now.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ClusterRecord": {
+    "description": "The cluster as it is now.",
+    "properties": {
+     "gpus": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "nodes": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "readyNodes": {
+      "description": "with Cedana installed and connected",
+      "format": "int32",
+      "type": "integer"
+     },
+     "release": {
+      "description": "the spoke's version",
+      "type": "string"
+     },
+     "remoteControl": {
+      "description": "its people may reach it through the organization's gateway",
+      "type": "boolean"
+     },
+     "versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "of each component installed, by name",
+      "type": "object"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.CompletedPart": {
+    "properties": {
+     "etag": {
+      "type": "string"
+     },
+     "number": {
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Credential": {
+    "description": "A cluster's credential: a token signed by Cedana Cloud that names the cluster and its organization. The organization's gateway accepts it; the keys to check it with are published at /.well-known/jwks.json.",
+    "properties": {
+     "capabilities": {
+      "description": "the organization's, as of now",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "expiresAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "gateway": {
+      "description": "empty when the organization has none",
+      "type": "string"
+     },
+     "organizationId": {
+      "type": "string"
+     },
+     "token": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.EnrollmentToken": {
+    "properties": {
+     "expiresAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "token": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Entitlement": {
+    "description": "What the organization may do, as Cedana Cloud last said. A cluster that can't reach Cedana Cloud keeps the last one it heard and only warns. Ended stops new deployments and scale-ups; running work, checkpoints and restores never stop.",
+    "properties": {
+     "asOf": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "capabilities": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "state": {
+      "description": "active or ended",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.FileURL": {
+    "properties": {
+     "url": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListBinariesResponse": {
+    "properties": {
+     "binaries": {
+      "items": {
+       "$ref": "#/components/schemas/cloud.v1.Binary"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListClustersResponse": {
+    "properties": {
+     "clusters": {
+      "items": {
+       "$ref": "#/components/schemas/cloud.v1.Cluster"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListFilesResponse": {
+    "properties": {
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "nextPageToken": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListPeopleResponse": {
+    "properties": {
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/cloud.v1.Person"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListReleasesResponse": {
+    "properties": {
+     "releases": {
+      "items": {
+       "$ref": "#/components/schemas/cloud.v1.Release"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListUsageResponse": {
+    "properties": {
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/cloud.v1.UsageDay"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.MultipartUpload": {
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "uploadId": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.OperationRecord": {
+    "description": "A checkpoint or restore that ended, without anything of the workload's own data.",
+    "properties": {
+     "actor": {
+      "type": "string"
+     },
+     "checkpointId": {
+      "type": "string"
+     },
+     "endedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "failure": {
+      "type": "string"
+     },
+     "gpu": {
+      "type": "boolean"
+     },
+     "kind": {
+      "description": "checkpoint or restore",
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "size": {
+      "description": "of the checkpoint, in bytes",
+      "format": "int64",
+      "type": "string"
+     },
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "state": {
+      "description": "succeeded, failed, cancelled, timed_out or unconfirmed",
+      "type": "string"
+     },
+     "trigger": {
+      "description": "manual, interval, preemption, maintenance, declarative or token_factory",
+      "type": "string"
+     },
+     "workload": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Organization": {
+    "properties": {
+     "capabilities": {
+      "description": "What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by staff.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "entitlement": {
+      "description": "active, or ended once its agreement ends. Read only: see SetEntitlement.",
+      "type": "string"
+     },
+     "gateway": {
+      "description": "host:port its clusters' spokes connect to",
+      "type": "string"
+     },
+     "id": {
+      "description": "the organization's id in the sign-in service",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "signInClientId": {
+      "description": "Its UI's client at the sign-in service, which Cedana Cloud makes once the organization has a URL. Read only.",
+      "type": "string"
+     },
+     "url": {
+      "description": "where its people open the UI",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Person": {
+    "description": "Someone who can sign in to an organization.",
+    "properties": {
+     "email": {
+      "type": "string"
+     },
+     "familyName": {
+      "type": "string"
+     },
+     "givenName": {
+      "type": "string"
+     },
+     "id": {
+      "description": "set by the sign-in service",
+      "type": "string"
+     },
+     "invited": {
+      "description": "invited, and has not yet set a password",
+      "type": "boolean"
+     },
+     "username": {
+      "description": "what they sign in with; one of a kind across organizations",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Record": {
+    "description": "One thing a cluster reports. Its id is the cluster's own for it, so a resend is recognised.",
+    "oneOf": [
+     {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "operation"
+         ]
+        },
+        {
+         "required": [
+          "cluster"
+         ]
+        },
+        {
+         "required": [
+          "usageHour"
+         ]
+        }
+       ]
+      },
+      "type": "object"
+     },
+     {
+      "properties": {
+       "operation": {
+        "$ref": "#/components/schemas/cloud.v1.OperationRecord"
+       }
+      },
+      "required": [
+       "operation"
+      ],
+      "type": "object"
+     },
+     {
+      "properties": {
+       "cluster": {
+        "$ref": "#/components/schemas/cloud.v1.ClusterRecord"
+       }
+      },
+      "required": [
+       "cluster"
+      ],
+      "type": "object"
+     },
+     {
+      "properties": {
+       "usageHour": {
+        "$ref": "#/components/schemas/cloud.v1.SignedUsageHour"
+       }
+      },
+      "required": [
+       "usageHour"
+      ],
+      "type": "object"
+     }
+    ],
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "cluster": {
+      "$ref": "#/components/schemas/cloud.v1.ClusterRecord"
+     },
+     "id": {
+      "type": "string"
+     },
+     "operation": {
+      "$ref": "#/components/schemas/cloud.v1.OperationRecord"
+     },
+     "usageHour": {
+      "$ref": "#/components/schemas/cloud.v1.SignedUsageHour",
+      "description": "its id is the hour's seq"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Release": {
+    "description": "A Cedana release: a version of cedana, whose own files carry that version, and the version of each other component made to go with it.",
+    "properties": {
+     "components": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.",
+      "type": "object"
+     },
+     "publishedAt": {
+      "description": "set by Cedana Cloud",
+      "format": "date-time",
+      "type": "string"
+     },
+     "version": {
+      "description": "e.g. v0.9.416",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ReportResponse": {
+    "properties": {
+     "entitlement": {
+      "$ref": "#/components/schemas/cloud.v1.Entitlement"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.SignedUsageHour": {
+    "description": "A UsageHour as its cluster signed it.",
+    "properties": {
+     "hour": {
+      "description": "a UsageHour, serialized: what is signed and hashed",
+      "format": "byte",
+      "type": "string"
+     },
+     "signature": {
+      "description": "Ed25519, of hour, by the cluster's usage key",
+      "format": "byte",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.UsageDay": {
+    "properties": {
+     "checkpoints": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "clusterId": {
+      "type": "string"
+     },
+     "day": {
+      "description": "YYYY-MM-DD, UTC",
+      "type": "string"
+     },
+     "failed": {
+      "description": "operations",
+      "format": "int32",
+      "type": "integer"
+     },
+     "gpuHours": {
+      "format": "double",
+      "type": "number"
+     },
+     "gpuMemoryGibHours": {
+      "format": "double",
+      "type": "number"
+     },
+     "restores": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "unconfirmed": {
+      "description": "restores whose workload started without its runtime confirming the restore",
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "google.rpc.Status": {
+    "description": "The Status type defines a logical error model suitable for different programming environments.",
+    "properties": {
+     "code": {
+      "description": "The status code, which should be an enum value of google.rpc.Code.",
+      "format": "int32",
+      "type": "integer"
+     },
+     "details": {
+      "description": "A list of messages that carry the error details.",
+      "items": {
+       "additionalProperties": true,
+       "properties": {
+        "@type": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "message": {
+      "description": "A developer-facing error message.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "token": {
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "description": "What Cedana Cloud keeps of an organization: its people, the clusters it enrolled, and their usage.\n\n**Organizations** is for the organization's people, with the token they are signed in to the UI with. The rest is what the clusters themselves call, with the credential they got when they enrolled.",
+  "title": "Cedana Cloud API",
+  "version": "v1"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/v1/clusters": {
+   "get": {
+    "description": "Removed ones only when asked for.",
+    "operationId": "Organizations_ListClusters",
+    "parameters": [
+     {
+      "description": "also list removed clusters, whose usage stays",
+      "in": "query",
+      "name": "showRemoved",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListClustersResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Lists every cluster the organization enrolled, with its state",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  },
+  "/v1/clusters/{id}": {
+   "delete": {
+    "description": "It stays listed as removed, with its usage, and its credential is refused from then on: it works locally as before, but no longer reaches its cedana:// files or gets new binaries, and enrolls again only with a new enrollment token.",
+    "operationId": "Organizations_DeleteCluster",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Removes a cluster that is gone without Cedana being uninstalled from it",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  },
+  "/v1/clusters:deregister": {
+   "post": {
+    "description": "Its usage stays; installed again with the same token, it enrolls again.",
+    "operationId": "Enrollment_Deregister",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "clusterId": {
+          "type": "string"
+         },
+         "enrollmentToken": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Removes the cluster as Cedana is uninstalled from it, with the token it enrolled with",
+    "tags": [
+     "Enrollment"
+    ]
+   }
+  },
+  "/v1/clusters:enroll": {
+   "post": {
+    "description": "A token not used yet enrolls a new cluster, or one that was removed. A used one enrolls only the cluster it enrolled, again, unless a person removed that cluster.",
+    "operationId": "Enrollment_Enroll",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "clusterId": {
+          "type": "string"
+         },
+         "enrollmentToken": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "release": {
+          "type": "string"
+         },
+         "usageKey": {
+          "description": "the Ed25519 public key the cluster signs its usage hours with",
+          "format": "byte",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.Credential"
+        }
+       }
+      },
+      "description": "A cluster's credential: a token signed by Cedana Cloud that names the cluster and its organization. The organization's gateway accepts it; the keys to check it with are published at /.well-known/jwks.json."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Trades an enrollment token for the cluster's credential",
+    "tags": [
+     "Enrollment"
+    ]
+   }
+  },
+  "/v1/clusters:renew": {
+   "post": {
+    "operationId": "Enrollment_Renew",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "release": {
+          "type": "string"
+         },
+         "usageKey": {
+          "description": "as in EnrollRequest; a new one is added to the cluster's",
+          "format": "byte",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.Credential"
+        }
+       }
+      },
+      "description": "A cluster's credential: a token signed by Cedana Cloud that names the cluster and its organization. The organization's gateway accepts it; the keys to check it with are published at /.well-known/jwks.json."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Trades the cluster's current credential, sent as the bearer token, for a later one",
+    "tags": [
+     "Enrollment"
+    ]
+   }
+  },
+  "/v1/enrollment-tokens": {
+   "post": {
+    "description": "It is shown once.",
+    "operationId": "Organizations_CreateEnrollmentToken",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.EnrollmentToken"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Makes a token to install one cluster with",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  },
+  "/v1/organization": {
+   "get": {
+    "operationId": "Organizations_GetOrganization",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.Organization"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns the caller's organization, what it may use, and whether its agreement is active",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  },
+  "/v1/people": {
+   "get": {
+    "description": "Each is an admin of it.",
+    "operationId": "Organizations_ListMembers",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListPeopleResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Lists the organization's people",
+    "tags": [
+     "Organizations"
+    ]
+   },
+   "post": {
+    "description": "Inviting someone who has not yet accepted sends them a new link.",
+    "operationId": "Organizations_InviteMember",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "familyName": {
+          "type": "string"
+         },
+         "givenName": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.Person"
+        }
+       }
+      },
+      "description": "Someone who can sign in to an organization."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Invites someone by email: they are emailed a link to the organization's UI, where they set a password and are signed in, with their email as their username",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  },
+  "/v1/people/{id}": {
+   "delete": {
+    "description": "The caller cannot remove themselves, so it always keeps an admin.",
+    "operationId": "Organizations_RemoveMember",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Removes a person from the organization",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  },
+  "/v1/registry/binaries": {
+   "get": {
+    "description": "A name it has nothing of is left out.",
+    "operationId": "Registry_ListBinaries",
+    "parameters": [
+     {
+      "description": "each a file's name, or name@version for one version of it",
+      "in": "query",
+      "name": "names",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "description": "the Cedana release asking: the version of the files that release itself made",
+      "in": "query",
+      "name": "release",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "amd64 when empty",
+      "in": "query",
+      "name": "arch",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "release when empty, or alpha, which falls back to the release of that version",
+      "in": "query",
+      "name": "build",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListBinariesResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Lists the versions the registry has of each binary",
+    "tags": [
+     "Registry"
+    ]
+   }
+  },
+  "/v1/registry/releases": {
+   "get": {
+    "operationId": "Registry_ListReleases",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListReleasesResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Lists Cedana's releases, newest first, each with the versions of the components made to go with it",
+    "tags": [
+     "Registry"
+    ]
+   }
+  },
+  "/v1/reports": {
+   "post": {
+    "description": "Answers the organization's entitlement as of now.",
+    "operationId": "Reporting_Report",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "records": {
+          "items": {
+           "$ref": "#/components/schemas/cloud.v1.Record"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ReportResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Reports what a cluster did: ended operations, closed usage hours and the cluster itself",
+    "tags": [
+     "Reporting"
+    ]
+   }
+  },
+  "/v1/storage/files": {
+   "get": {
+    "description": "Empty for a path that is a file or does not exist.",
+    "operationId": "Storage_ListFiles",
+    "parameters": [
+     {
+      "description": "within the organization's storage",
+      "in": "query",
+      "name": "path",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "ListFiles only: names come a page at a time, in order.",
+      "in": "query",
+      "name": "pageSize",
+      "schema": {
+       "format": "int32",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "The `nextPageToken` of the page before; empty for the first.",
+      "in": "query",
+      "name": "pageToken",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListFilesResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Lists the names directly under a path",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:abortMultipart": {
+   "post": {
+    "operationId": "Storage_AbortMultipartUpload",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "uploadId": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Aborts an upload in parts, and drops those already sent",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:completeMultipart": {
+   "post": {
+    "operationId": "Storage_CompleteMultipartUpload",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "parts": {
+          "description": "Every part, in order.",
+          "items": {
+           "$ref": "#/components/schemas/cloud.v1.CompletedPart"
+          },
+          "type": "array"
+         },
+         "path": {
+          "type": "string"
+         },
+         "uploadId": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Completes an upload in parts",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:delete": {
+   "post": {
+    "operationId": "Storage_DeleteFile",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "pageSize": {
+          "description": "ListFiles only: names come a page at a time, in order.",
+          "format": "int32",
+          "type": "integer"
+         },
+         "pageToken": {
+          "type": "string"
+         },
+         "path": {
+          "description": "within the organization's storage",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Deletes a file",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:download": {
+   "post": {
+    "operationId": "Storage_CreateDownload",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "pageSize": {
+          "description": "ListFiles only: names come a page at a time, in order.",
+          "format": "int32",
+          "type": "integer"
+         },
+         "pageToken": {
+          "type": "string"
+         },
+         "path": {
+          "description": "within the organization's storage",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.FileURL"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns a URL to GET a file from, good for a short while",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:startMultipart": {
+   "post": {
+    "description": "Each part is PUT to its own URL, and the upload completed with the parts' ETags, or aborted.",
+    "operationId": "Storage_StartMultipartUpload",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "pageSize": {
+          "description": "ListFiles only: names come a page at a time, in order.",
+          "format": "int32",
+          "type": "integer"
+         },
+         "pageToken": {
+          "type": "string"
+         },
+         "path": {
+          "description": "within the organization's storage",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.MultipartUpload"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Starts an upload in parts, for a file too big for one PUT (over 5 GB)",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:upload": {
+   "post": {
+    "operationId": "Storage_CreateUpload",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "pageSize": {
+          "description": "ListFiles only: names come a page at a time, in order.",
+          "format": "int32",
+          "type": "integer"
+         },
+         "pageToken": {
+          "type": "string"
+         },
+         "path": {
+          "description": "within the organization's storage",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.FileURL"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns a URL to PUT a file to, good for a short while",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/storage/files:uploadPart": {
+   "post": {
+    "operationId": "Storage_CreatePartUpload",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "partNumber": {
+          "description": "1 to 10000",
+          "format": "int32",
+          "type": "integer"
+         },
+         "path": {
+          "type": "string"
+         },
+         "uploadId": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.FileURL"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns a URL to PUT one part to, good for a short while",
+    "tags": [
+     "Storage"
+    ]
+   }
+  },
+  "/v1/usage": {
+   "get": {
+    "operationId": "Reporting_ListUsage",
+    "parameters": [
+     {
+      "description": "for staff; a member's own organization otherwise",
+      "in": "query",
+      "name": "organizationId",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "30 days ago when unset",
+      "in": "query",
+      "name": "since",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListUsageResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns the usage of the caller's organization, by day and cluster",
+    "tags": [
+     "Organizations"
+    ]
+   }
+  }
+ },
+ "security": [
+  {
+   "token": []
+  }
+ ],
+ "tags": [
+  {
+   "description": "What a signed-in member of an organization does. The caller is identified by a token from the sign-in service; their organization is the one that token names.",
+   "name": "Organizations"
+  },
+  {
+   "description": "What a cluster's spoke does.",
+   "name": "Enrollment"
+  },
+  {
+   "description": "Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them from their spoke. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with the enrollment token.) The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch and build as query parameters; it answers the bytes or a redirect to them.",
+   "name": "Registry"
+  },
+  {
+   "description": "Files in Cedana's own storage (cedana://), an S3 bucket of Cedana's, kept per organization. Called with the cluster's credential; the spoke passes its nodes' calls on. The data itself goes straight between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.",
+   "name": "Storage"
+  },
+  {
+   "description": "What a cluster tells Cedana about itself, with its credential. Sending is never waited for by anything the cluster does; a record sent twice is kept once. The nodes' logs and traces are not reported: their spoke keeps them (see propagator.v1's Telemetry).",
+   "name": "Reporting"
+  }
+ ],
+ "x-tagGroups": [
+  {
+   "name": "For people",
+   "tags": [
+    "Organizations"
+   ]
+  },
+  {
+   "name": "For clusters",
+   "tags": [
+    "Enrollment",
+    "Reporting",
+    "Registry",
+    "Storage"
+   ]
+  }
+ ]
+}

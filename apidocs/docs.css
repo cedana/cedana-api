@@ -1,0 +1,55 @@
+/* The colours of the Cedana UI (cedana-ui src/app.css), as Scalar names them. */
+body {
+  margin: 0;
+}
+:root {
+  --scalar-font: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --scalar-font-code: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --scalar-radius: 0;
+  --scalar-radius-lg: 0;
+  --scalar-radius-xl: 0;
+}
+.light-mode {
+  --scalar-background-1: hsl(0 0% 100%);
+  --scalar-background-2: hsl(228 45% 97%);
+  --scalar-background-3: hsl(228 38% 94%);
+  --scalar-background-accent: hsl(235 80% 50% / 0.08);
+  --scalar-color-1: hsl(0 0% 10%);
+  --scalar-color-2: hsl(224 18% 28%);
+  --scalar-color-3: hsl(224 14% 36%);
+  --scalar-color-accent: hsl(235 79% 50%);
+  --scalar-border-color: hsl(228 26% 88%);
+  --scalar-color-green: hsl(86 80% 25%);
+  --scalar-color-red: hsl(0 74% 42%);
+  --scalar-color-yellow: hsl(26 91% 33%);
+  --scalar-color-blue: hsl(235 79% 50%);
+  --scalar-color-orange: hsl(186 100% 24%);
+  --scalar-color-purple: hsl(224 14% 36%);
+  --scalar-button-1: hsl(235 80% 50%);
+  --scalar-button-1-hover: hsl(235 86% 42%);
+  --scalar-button-1-color: #fff;
+}
+.dark-mode {
+  --scalar-background-1: hsl(232 24% 4.5%);
+  --scalar-background-2: hsl(232 30% 9.5%);
+  --scalar-background-3: hsl(232 32% 13%);
+  --scalar-background-accent: hsl(233 90% 72% / 0.14);
+  --scalar-color-1: hsl(0 0% 91%);
+  --scalar-color-2: hsl(226 10% 75%);
+  --scalar-color-3: hsl(226 12% 66%);
+  --scalar-color-accent: hsl(233 100% 78%);
+  --scalar-border-color: hsl(232 22% 19.5%);
+  --scalar-color-green: hsl(82 55% 50%);
+  --scalar-color-red: hsl(3 85% 64%);
+  --scalar-color-yellow: hsl(38 80% 52%);
+  --scalar-color-blue: hsl(233 100% 78%);
+  --scalar-color-orange: hsl(175 62% 43%);
+  --scalar-color-purple: hsl(226 12% 66%);
+  --scalar-button-1: hsl(235 100% 65%);
+  --scalar-button-1-hover: hsl(233 100% 58%);
+  --scalar-button-1-color: #fff;
+}
+.light-mode .t-doc__sidebar,
+.dark-mode .t-doc__sidebar {
+  --scalar-sidebar-background-1: var(--scalar-background-2);
+}

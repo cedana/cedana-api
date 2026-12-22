@@ -12,36 +12,37 @@ import "tokenfactory/v1/contracts.proto";
 // The cluster as Token Factory runs it: GPUs and who holds them, the planner's decisions, and the
 // checkpoints it takes and wakes from. Every method needs list on models.cedana.ai.
 service Fleet {
-  // One entry per GPU on a node the spoke schedules onto.
+  // Lists the GPUs on the nodes models are scheduled onto, and who holds each.
   rpc ListGPUs(ClusterRequest) returns (ListGPUsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/gpus"};
   }
-  // Who held each GPU, oldest first; free time is left out.
+  // Lists who held each GPU, oldest first. Free time is left out.
   rpc ListGPUHistory(WindowRequest) returns (ListGPUHistoryResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/gpus:history"};
   }
+  // Lists the nodes with GPUs.
   rpc ListGPUNodes(ClusterRequest) returns (ListGPUNodesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/gpu-nodes"};
   }
-  // Nodes, the components Token Factory runs on, and their volumes.
+  // Returns the nodes, the components Token Factory runs on, and their volumes.
   rpc GetInfrastructure(ClusterRequest) returns (Infrastructure) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/infrastructure"};
   }
-  // The planner's newest 1000 decisions, newest first; with since, a page of up to 5000 from then,
-  // oldest first.
+  // Lists the planner's decisions: the newest 1000, newest first. With since, a page of up to 5000 from
+  // then, oldest first.
   rpc ListDecisions(ListDecisionsRequest) returns (ListDecisionsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/decisions"};
   }
-  // The checkpoints Token Factory asked for whose data has not been deleted, newest first, among the
-  // newest 1000 it asked for.
+  // Lists the checkpoints Token Factory asked for, newest first: those whose data has not been deleted,
+  // among the newest 1000.
   rpc ListMints(ClusterRequest) returns (ListMintsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/mints"};
   }
-  // Checkpoints and restores of Token Factory's checkpoints, newest first (168 hours when 0).
+  // Lists the checkpoints and restores of models, newest first (168 hours when 0).
   rpc ListModelOperations(WindowRequest) returns (ListModelOperationsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/model-operations"};
   }
-  // One of them, with its profile.
+  // Returns one checkpoint or restore of a model, with its profile.
   rpc GetModelOperation(GetModelOperationRequest) returns (ModelOperation) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/model-operations/{id}"};
   }

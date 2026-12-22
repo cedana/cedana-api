@@ -11,28 +11,30 @@ import "tokenfactory/v1/common.proto";
 // and weights under a run name; a run is its namespace and name. Trainers serve the Tinker API. Reads need list on
 // models.cedana.ai; reporting needs create on checkpoints.cedana.ai in the run's namespace.
 service Training {
+  // Lists the training runs.
   rpc ListRuns(ClusterRequest) returns (ListRunsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/runs"};
   }
-  // The run's checkpoints, the pods started from each, and what its loop reported.
+  // Returns a run's checkpoints, the pods started from each, and what its loop reported.
   rpc GetLineage(GetLineageRequest) returns (Lineage) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/lineage"};
   }
-  // One step's metrics, for the run or one of its pods.
+  // Reports one step's metrics, for the run or one of its pods.
   rpc ReportRunMetrics(ReportRunMetricsRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/metrics"
       body: "*"
     };
   }
-  // Weights the run saved under /var/lib/cedana/models/trained/<namespace>/<run>/ on a node,
-  // which a Model can then serve.
+  // Reports weights a run saved, which a model can then serve. They are under
+  // /var/lib/cedana/models/trained/<namespace>/<run>/ on a node.
   rpc ReportRunWeights(ReportRunWeightsRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/namespaces/{namespace}/runs/{run}/weights"
       body: "*"
     };
   }
+  // Lists the trainers: the resources training runs are started from.
   rpc ListTrainers(ClusterRequest) returns (ListTrainersResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/trainers"};
   }

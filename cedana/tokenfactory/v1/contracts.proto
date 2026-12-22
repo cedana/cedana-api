@@ -13,44 +13,46 @@ import "tokenfactory/v1/models.proto";
 // budget. The spoke derives replicas, parking and routes from them. Reads need list on
 // models.cedana.ai; changes need the verbs they make on contracts or rollouts in the namespace.
 service Contracts {
-  // Per namespace, in the order requests try them.
+  // Lists the contracts, per namespace, in the order requests try them.
   rpc ListContracts(ClusterRequest) returns (ListContractsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/contracts"};
   }
-  // Makes the namespace's contracts exactly the program's, in its order. Needs create, update and
-  // delete on contracts as the program does each.
+  // Replaces a namespace's contracts with the program's, in its order. Needs "create", "update" and
+  // "delete" on contracts, as the program does each.
   rpc ApplyContracts(ContractProgram) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       put: "/v1/clusters/{cluster}/namespaces/{namespace}/contracts"
       body: "*"
     };
   }
-  // The models whose settings a program would change.
+  // Lists the models whose settings a program would change. Changes nothing.
   rpc PreviewContracts(ContractProgram) returns (PreviewContractsResponse) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/contracts:preview"
       body: "*"
     };
   }
-  // A load run under the live contracts and, when the request carries a program, under it too.
+  // Runs a load under the live contracts and, when the request carries a program, under it too. Changes
+  // nothing.
   rpc SimulateContracts(SimulateRequest) returns (SimulateResponse) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/contracts:simulate"
       body: "*"
     };
   }
-  // How each alias is served.
+  // Lists the aliases, and how each is served.
   rpc ListRoutes(ClusterRequest) returns (ListRoutesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/routes"};
   }
-  // What each contract's requests actually did.
+  // Returns what each contract's requests actually did.
   rpc ListContractStats(WindowRequest) returns (ListContractStatsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/contracts:stats"};
   }
-  // A contract's share moving from one model to another in steps, newest first.
+  // Lists the rollouts, newest first. Each moves a contract's share from one model to another in steps.
   rpc ListRollouts(ClusterRequest) returns (ListRolloutsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/rollouts"};
   }
+  // Starts a rollout.
   rpc CreateRollout(CreateRolloutRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/namespaces/{namespace}/rollouts/{name}"
@@ -61,9 +63,9 @@ service Contracts {
   rpc DeleteRollout(ObjectRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/rollouts/{name}"};
   }
-  // What a contract's improvement loop learned: held-out requests the base model failed and a
-  // shipped round passes, newest round first. They quote captured prompts, so they need get on
-  // traces.cedana.ai in the namespace, and each read is audited as one.
+  // Lists what a contract's improvement loop learned: held-out requests the base model failed and a
+  // shipped round passes, newest round first. They quote captured prompts, so they need "get traces" in
+  // the namespace, and each read is audited as one.
   rpc ListContractExamples(ObjectRequest) returns (ListContractExamplesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/namespaces/{namespace}/contracts/{name}/examples"};
   }

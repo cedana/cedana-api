@@ -28,6 +28,7 @@ message Operation {
   repeated StorageMetric storage_metrics = 17; // what storage reported of each task's checkpoint
   string owner = 18; // the workload's owner, where the scheduler has one (SLURM, a single machine)
   string workload_name = 19; // the workload's, as it was when the operation started
+  string node = 20; // where its execution runs; empty until a restored one is placed
 }
 
 // One measure of storing a task's checkpoint. Every storage reports the common ones,

@@ -12,31 +12,34 @@ import "tokenfactory/v1/models.proto";
 // need list on models.cedana.ai; changes need the verb they make on consumers (and consumers/keys)
 // in the namespace.
 service Consumers {
+  // Lists the consumers: who calls the models, what each may reach, and within what limits.
   rpc ListConsumers(ClusterRequest) returns (ListConsumersResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/consumers"};
   }
-  // Creates the consumer, or updates it at the version the editor started from.
+  // Creates a consumer, or updates it at the version the editor started from.
   rpc PutConsumer(PutConsumerRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       put: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}"
       body: "*"
     };
   }
-  // Its keys are revoked with it.
+  // Deletes a consumer. Its keys are revoked with it.
   rpc DeleteConsumer(ObjectRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}"};
   }
-  // A new key, returned this once.
+  // Issues an API key for a consumer. The key is returned this once.
   rpc IssueKey(ObjectRequest) returns (IssuedKey) {
     option (google.api.http) = {post: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}/keys"};
   }
+  // Revokes an API key.
   rpc RevokeKey(RevokeKeyRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}/keys/{id}"};
   }
-  // API keys as Switchyard sees them; never the secret.
+  // Lists the API keys, as Switchyard sees them. Never the secret.
   rpc ListKeys(ClusterRequest) returns (ListKeysResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/keys"};
   }
+  // Lists the outside providers requests may be routed to.
   rpc ListProviders(ClusterRequest) returns (ListProvidersResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/providers"};
   }

@@ -23,103 +23,122 @@ import "propagator/v1/workload.proto";
 // identity on SLURM and a single machine). Without "list", a list of workloads, checkpoints or
 // operations shows what the caller may "get", such as their own jobs on SLURM.
 
+// The clusters, their nodes, and what the caller may do in each.
 service Clusters {
+  // Lists the clusters. A spoke lists its own; a gateway, every cluster its organization enrolled.
+  // Any signed-in caller may.
   rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
     option (google.api.http) = {get: "/v1/clusters"};
   }
+  // Returns one cluster. Any signed-in caller may.
   rpc GetCluster(GetClusterRequest) returns (Cluster) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}"};
   }
-  // list nodes
+  // Lists the nodes that run Cedana, by name. Needs "list nodes".
   rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes"};
   }
-  // Who the caller is and what they may do, so a UI can hide the rest.
+  // Says who the caller is and what they may do. A UI hides the rest. Any signed-in caller may.
   rpc GetAccess(GetAccessRequest) returns (Access) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/access"};
   }
 }
 
+// What each cluster runs: Deployments, Jobs and Pods on Kubernetes, jobs on SLURM, and the Cedana
+// daemon's jobs on a single machine.
 service Workloads {
-  // list workloads
+  // Lists the workloads, by namespace and name. Shows those the caller may see: all with "list
+  // workloads", else each one they may "get".
   rpc ListWorkloads(ListWorkloadsRequest) returns (ListWorkloadsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads"};
   }
-  // get workloads
+  // Returns one workload. Needs "get workloads".
   rpc GetWorkload(GetWorkloadRequest) returns (Workload) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads/{id}"};
   }
 }
 
+// The checkpoints in the storage a cluster can read.
 service Checkpoints {
-  // list checkpoints
+  // Lists the checkpoints, newest first. Shows those the caller may see: all with "list checkpoints",
+  // else each one they may "get".
   rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints"};
   }
-  // get checkpoints
+  // Returns one checkpoint. Needs "get checkpoints".
   rpc GetCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}"};
   }
-  // update checkpoints
+  // Marks a checkpoint as one not to pick. Restores by name and "the latest" skip it from then on; it
+  // can still be restored by id. There is no way back. Needs "update checkpoints".
   rpc DeprecateCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
     option (google.api.http) = {post: "/v1/clusters/{cluster}/checkpoints/{id}:deprecate"};
   }
-  // delete checkpoints
+  // Deletes a checkpoint and its data in storage. Needs "delete checkpoints".
   rpc DeleteCheckpoint(GetCheckpointRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/checkpoints/{id}"};
   }
-  // get checkpoints. Whether it can be restored on this cluster, and if not, why.
+  // Says which nodes can restore a checkpoint. Each connected node answers, with why not. Needs "get
+  // checkpoints".
   rpc GetCompatibility(GetCheckpointRequest) returns (Compatibility) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}/compatibility"};
   }
 }
 
+// Checkpoints and restores being done, and the history of them (13 months).
 service Operations {
-  // create checkpoints. Returns at once; follow it with WatchOperation.
+  // Starts a checkpoint of a workload. Returns at once with the operation: follow it with
+  // WatchOperation. Needs "create checkpoints".
   rpc Checkpoint(CheckpointRequest) returns (Operation) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/operations:checkpoint"
       body: "*"
     };
   }
-  // create restores where it goes, and get checkpoints where the checkpoint came from
+  // Starts a restore from a checkpoint. Returns at once with the operation: follow it with
+  // WatchOperation. Needs "create restores" where it goes, and "get checkpoints" where the checkpoint
+  // came from.
   rpc Restore(RestoreRequest) returns (Operation) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/operations:restore"
       body: "*"
     };
   }
-  // list operations
+  // Lists the operations, newest first. Shows those the caller may see: all with "list operations",
+  // else each one they may "get".
   rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/operations"};
   }
-  // get operations
+  // Returns one operation, with its stages. Needs "get operations".
   rpc GetOperation(GetOperationRequest) returns (Operation) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}"};
   }
-  // get operations. Sends the operation each time it changes, and ends when it does.
+  // Follows an operation until it ends. Streams it as it is now and again each time it changes, one JSON
+  // object per line. Needs "get operations".
   rpc WatchOperation(GetOperationRequest) returns (stream Operation) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}:watch"};
   }
-  // delete operations
+  // Cancels a running operation. Cancelling a restore also removes the workload it started. Needs
+  // "delete operations".
   rpc CancelOperation(GetOperationRequest) returns (Operation) {
     option (google.api.http) = {post: "/v1/clusters/{cluster}/operations/{id}:cancel"};
   }
 }
 
+// Which workloads are checkpointed without anyone asking, when, and which checkpoints are kept.
 service Policies {
-  // list policies
+  // Lists the checkpoint policies. Needs "list policies".
   rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/policies"};
   }
-  // update policies. Makes the policy, or replaces the one of its name.
+  // Creates a policy, or replaces the one of its name. Needs "update policies".
   rpc PutPolicy(PutPolicyRequest) returns (Policy) {
     option (google.api.http) = {
       put: "/v1/clusters/{cluster}/policies/{policy.name}"
       body: "policy"
     };
   }
-  // delete policies
+  // Deletes a policy. The checkpoints it had written stay. Needs "delete policies".
   rpc DeletePolicy(DeletePolicyRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/policies/{name}"};
   }
@@ -128,11 +147,12 @@ service Policies {
 // What the cluster is billed by, kept in its spoke for 400 days, and until Cedana Cloud has it (a
 // closed hour never changes).
 service Usage {
-  // get usage
+  // Lists the closed hours of billed usage, oldest first. Needs "get usage".
   rpc ListUsageHours(ListUsageHoursRequest) returns (ListUsageHoursResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/usage"};
   }
-  // get usage: the signed hours as a file, for a cluster that can't report to send to Cedana
+  // Exports the signed usage hours as one file. A cluster that cannot report to Cedana Cloud sends it to
+  // Cedana instead. Needs "get usage".
   rpc ExportUsage(ExportUsageRequest) returns (cloud.v1.UsageExport) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/usage:export"};
   }
@@ -142,11 +162,12 @@ service Usage {
 // (the Helm chart's); a release picked here installs that release's cedana and plugins on each node,
 // through the spoke, once the node runs no Cedana workloads.
 service Releases {
-  // get releases: the release picked, the ones Cedana Cloud has, and each node's progress
+  // Returns the release picked for the nodes, those to pick from, and each node's progress. Needs "get
+  // releases".
   rpc GetReleases(GetReleasesRequest) returns (ClusterReleases) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/releases"};
   }
-  // update releases: pick the release the nodes run, or follow a channel
+  // Picks the release the nodes run, or a channel to follow. Needs "update releases".
   rpc SetRelease(SetReleaseRequest) returns (ClusterReleases) {
     option (google.api.http) = {
       post: "/v1/clusters/{cluster}/releases"
@@ -157,11 +178,11 @@ service Releases {
 
 // Cedana's logs and traces from the cluster's nodes, kept in the spoke.
 service Telemetry {
-  // list logs
+  // Lists Cedana's log records, newest first. Needs "list logs".
   rpc ListLogs(ListLogsRequest) returns (ListLogsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/logs"};
   }
-  // list logs. The spans of an operation or a trace.
+  // Lists the trace spans of an operation, or of one trace. Needs "list logs".
   rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/spans"};
   }
@@ -280,6 +301,7 @@ message ListWorkloadsRequest {
   int32 page_size = 4;
   string page_token = 5;
   string name = 6; // only the workloads whose name contains this, ignoring case
+  string node = 7; // only the workloads with an execution on it
 }
 
 // Workloads by namespace and name, a page at a time.
@@ -303,6 +325,8 @@ message ListCheckpointsRequest {
   bool all_sources = 5;
   int32 page_size = 6;
   string page_token = 7;
+  string policy = 8; // the policy that had them written, as an operation names it
+  CheckpointState state = 9;
 }
 
 message ListCheckpointsResponse {
@@ -326,9 +350,9 @@ message CheckpointRequest {
   string name = 4;
   // Refuse unless this is still the workload's running execution.
   string execution_id = 5;
-  string checkpoint_name = 6;
+  string checkpoint_name = 6; // empty for the workload's own, if its settings name one
   string storage = 7; // empty for the workload's or cluster's default
-  map<string, string> options = 8;
+  map<string, string> options = 8; // CRIU options, by name
 }
 
 message RestoreRequest {
@@ -348,6 +372,9 @@ message ListOperationsRequest {
   string namespace = 6;
   int32 page_size = 7;
   string page_token = 8;
+  Trigger trigger = 9;
+  string policy = 10; // as an operation names it: "namespace/name", or "name" for a cluster-wide one
+  string node = 11;
 }
 
 message ListOperationsResponse {
@@ -394,6 +421,7 @@ message ListLogsRequest {
   string contains = 7; // in the body, ignoring case
   int32 page_size = 8; // 100 when unset or over 500
   string page_token = 9;
+  string service = 10; // the Cedana binary or plugin that logged it, as a record names it
 }
 
 message ListLogsResponse {
