@@ -554,7 +554,7 @@
       "type": "integer"
      },
      "total": {
-      "description": "every node of the cluster, on every page",
+      "description": "every node of the cluster, whatever is asked for, on every page",
       "format": "int32",
       "type": "integer"
      }
@@ -6851,6 +6851,14 @@
       "schema": {
        "type": "boolean"
       }
+     },
+     {
+      "description": "only the nodes whose name contains this, ignoring case",
+      "in": "query",
+      "name": "name",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -8611,6 +8619,14 @@
       "name": "node",
       "schema": {
        "type": "string"
+      }
+     },
+     {
+      "description": "Only the workloads that run under Cedana: pods of its runtime class on Kubernetes, jobs a node can checkpoint elsewhere.",
+      "in": "query",
+      "name": "managed",
+      "schema": {
+       "type": "boolean"
       }
      }
     ],

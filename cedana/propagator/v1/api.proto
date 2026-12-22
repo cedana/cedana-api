@@ -270,13 +270,14 @@ message ListNodesRequest {
   int32 page_size = 2;
   string page_token = 3;
   bool not_ready = 4; // only the nodes that are not ready
+  string name = 5; // only the nodes whose name contains this, ignoring case
 }
 
 // Nodes by name, a page at a time.
 message ListNodesResponse {
   repeated Node nodes = 1;
   string next_page_token = 2;
-  int32 total = 3; // every node of the cluster, on every page
+  int32 total = 3; // every node of the cluster, whatever is asked for, on every page
   int32 ready = 4; // of those, the ready ones
 }
 
@@ -302,6 +303,9 @@ message ListWorkloadsRequest {
   string page_token = 5;
   string name = 6; // only the workloads whose name contains this, ignoring case
   string node = 7; // only the workloads with an execution on it
+  // Only the workloads that run under Cedana: pods of its runtime class on Kubernetes, jobs a node
+  // can checkpoint elsewhere.
+  bool managed = 8;
 }
 
 // Workloads by namespace and name, a page at a time.
