@@ -279,6 +279,9 @@ message ListNodesRequest {
   string page_token = 3;
   bool not_ready = 4; // only the nodes that are not ready
   string name = 5; // only the nodes whose name contains this, ignoring case
+  repeated string names = 6; // only these
+  NodeState state = 7;
+  optional bool gpu = 8; // only the nodes with a GPU, or without one
 }
 
 // Nodes by name, a page at a time.
@@ -314,6 +317,10 @@ message ListWorkloadsRequest {
   // Only the workloads that run under Cedana: pods of its runtime class on Kubernetes, jobs a node
   // can checkpoint elsewhere.
   bool managed = 8;
+  repeated string ids = 9; // only these
+  optional bool gpu = 10; // only the workloads that hold a GPU, or that hold none
+  ExecutionState state = 11; // only the workloads with an execution in it
+  bool restores = 12; // only the workloads whose next execution starts from a checkpoint
 }
 
 // Workloads by namespace and name, a page at a time.
@@ -339,8 +346,11 @@ message ListCheckpointsRequest {
   string page_token = 7;
   string policy = 8; // the policy that had them written, as an operation names it
   CheckpointState state = 9;
+  repeated string ids = 10; // only these
+  optional bool gpu = 11; // only the checkpoints with GPU state, or without any
 }
 
+// Each without its source's spec, which GetCheckpoint has.
 message ListCheckpointsResponse {
   repeated Checkpoint checkpoints = 1;
   string next_page_token = 2;
@@ -387,8 +397,11 @@ message ListOperationsRequest {
   Trigger trigger = 9;
   string policy = 10; // as an operation names it: "namespace/name", or "name" for a cluster-wide one
   string node = 11;
+  repeated string ids = 12; // only these
+  optional bool gpu = 13; // only the operations on what holds a GPU, or on what holds none
 }
 
+// Each without its stages and storage metrics, which GetOperation has.
 message ListOperationsResponse {
   repeated Operation operations = 1;
   string next_page_token = 2;

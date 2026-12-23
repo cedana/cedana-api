@@ -55,7 +55,7 @@ message Cluster {
 message Node {
   string name = 1;
   string cluster_id = 2;
-  bool ready = 3; // its Cedana helper is connected
+  bool ready = 3; // state is ready
   string arch = 4;
   string instance_type = 5;
   bool preemptible = 6; // spot or otherwise reclaimable
@@ -68,6 +68,31 @@ message Node {
   reserved 12;
   map<string, Part> parts = 13; // the components here, as a checkpoint's parts are compared with them
   bool up = 14; // its scheduler counts it as up (Kubernetes: the Ready condition)
+  NodeState state = 15;
+  string state_reason = 16; // why it is not ready, in a few words
+  NodeHealth health = 17; // unset until the node has reported it
+}
+
+// Whether Cedana can work on a node.
+enum NodeState {
+  NODE_STATE_UNSPECIFIED = 0;
+  NODE_STATE_READY = 1; // its helper is connected, and its health check found no error
+  NODE_STATE_UNHEALTHY = 2; // its helper is connected, and its health check found errors
+  NODE_STATE_DISCONNECTED = 3; // its helper is not connected: Cedana is not installed there, or not running
+}
+
+// The daemon's health check on a node, as its helper last ran it.
+message NodeHealth {
+  google.protobuf.Timestamp checked_at = 1;
+  repeated HealthCheck checks = 2;
+}
+
+message HealthCheck {
+  string part = 1; // what was checked, e.g. "criu", "gpu", "plugins"
+  string name = 2; // of that, e.g. "version"
+  string value = 3; // what was found
+  repeated string errors = 4;
+  repeated string warnings = 5;
 }
 
 message Gpu {

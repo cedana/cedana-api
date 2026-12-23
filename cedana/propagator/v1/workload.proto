@@ -16,7 +16,7 @@ message Workload {
   map<string, string> labels = 7;
   WorkloadSettings settings = 8;
   repeated Execution executions = 9; // current ones; history comes from operations
-  // Set when its settings name a checkpoint: what its next execution starts from.
+  // Set when its next execution starts from a checkpoint: one its settings name, or its own newest.
   RestoreSource restores_from = 10;
 }
 
@@ -24,7 +24,7 @@ message Workload {
 // workload's settings give. Whether a node can restore it is GetCompatibility's to say.
 message RestoreSource {
   string namespace = 1; // the name's
-  string name = 2;
+  string name = 2; // empty for a workload that goes on from its own newest checkpoint (a requeued SLURM job)
   // That checkpoint. With none ready, the newest of the name, from which nothing starts. Empty when
   // there is none, or the caller may not see it.
   string checkpoint_id = 3;
@@ -65,8 +65,7 @@ message Task {
 }
 
 // Per-workload settings, set on the workload itself: cedana.ai/* annotations on Kubernetes, and
-// unset elsewhere. (On SLURM a job names its checkpoint with sbatch --cedana-checkpoint, which only
-// its node reads.)
+// sbatch's --cedana-checkpoint on SLURM, which the spoke hears from the job's node once it runs.
 message WorkloadSettings {
   string checkpoint_name = 1; // a new execution restores from the latest ready checkpoint of this name
   string storage = 2; // where its checkpoints go, e.g. "s3://bucket/prefix"; empty for the cluster default

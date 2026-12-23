@@ -25,6 +25,7 @@ message NodeMessage {
     StorageResult storage = 4; // the answer to Work.storage
     Checkpointable checkpointable = 5;
     ReleaseResult release = 7; // the answer to Work.release, once it is done
+    NodeHealth health = 8; // after the hello, and every few minutes
   }
   // Set on an operation or a checkpoint: the node keeps it, and sends it again on each new stream,
   // until the spoke acknowledges it (Work.ack). The spoke takes the same report twice as once.
@@ -35,6 +36,7 @@ message NodeMessage {
 // submitted with --cedana. Sent whole, after the hello and whenever it changes.
 message Checkpointable {
   repeated string workload_ids = 1;
+  map<string, string> checkpoint_names = 2; // by workload id, for those submitted with one
 }
 
 message NodeHello {

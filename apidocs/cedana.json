@@ -491,7 +491,37 @@
     },
     "type": "object"
    },
+   "propagator.v1.HealthCheck": {
+    "properties": {
+     "errors": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "name": {
+      "description": "of that, e.g. \"version\"",
+      "type": "string"
+     },
+     "part": {
+      "description": "what was checked, e.g. \"criu\", \"gpu\", \"plugins\"",
+      "type": "string"
+     },
+     "value": {
+      "description": "what was found",
+      "type": "string"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
    "propagator.v1.ListCheckpointsResponse": {
+    "description": "Each without its source's spec, which GetCheckpoint has.",
     "properties": {
      "checkpoints": {
       "items": {
@@ -562,6 +592,7 @@
     "type": "object"
    },
    "propagator.v1.ListOperationsResponse": {
+    "description": "Each without its stages and storage metrics, which GetOperation has.",
     "properties": {
      "nextPageToken": {
       "type": "string"
@@ -806,6 +837,10 @@
       },
       "type": "array"
      },
+     "health": {
+      "$ref": "#/components/schemas/propagator.v1.NodeHealth",
+      "description": "unset until the node has reported it"
+     },
      "instanceType": {
       "type": "string"
      },
@@ -834,8 +869,15 @@
       "type": "boolean"
      },
      "ready": {
-      "description": "its Cedana helper is connected",
+      "description": "state is ready",
       "type": "boolean"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.NodeState"
+     },
+     "stateReason": {
+      "description": "why it is not ready, in a few words",
+      "type": "string"
      },
      "up": {
       "description": "its scheduler counts it as up (Kubernetes: the Ready condition)",
@@ -875,6 +917,22 @@
       "description": "what may go wrong, without refusing",
       "items": {
        "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.NodeHealth": {
+    "description": "The daemon's health check on a node, as its helper last ran it.",
+    "properties": {
+     "checkedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.HealthCheck"
       },
       "type": "array"
      }
@@ -922,6 +980,16 @@
     ],
     "type": "string"
    },
+   "propagator.v1.NodeState": {
+    "description": "Whether Cedana can work on a node.",
+    "enum": [
+     "NODE_STATE_UNSPECIFIED",
+     "NODE_STATE_READY",
+     "NODE_STATE_UNHEALTHY",
+     "NODE_STATE_DISCONNECTED"
+    ],
+    "type": "string"
+   },
    "propagator.v1.Operation": {
     "description": "One checkpoint or restore, of a whole workload execution. Its id ties together the stages, the checkpoint manifest, logs and traces. Every operation ends: succeeded, failed, cancelled, timed out or unconfirmed.",
     "properties": {
@@ -949,6 +1017,10 @@
      "finishedAt": {
       "format": "date-time",
       "type": "string"
+     },
+     "gpu": {
+      "description": "its execution holds a GPU",
+      "type": "boolean"
      },
      "id": {
       "type": "string"
@@ -1156,6 +1228,7 @@
       "type": "string"
      },
      "name": {
+      "description": "empty for a workload that goes on from its own newest checkpoint (a requeued SLURM job)",
       "type": "string"
      },
      "namespace": {
@@ -1469,7 +1542,7 @@
      },
      "restoresFrom": {
       "$ref": "#/components/schemas/propagator.v1.RestoreSource",
-      "description": "Set when its settings name a checkpoint: what its next execution starts from."
+      "description": "Set when its next execution starts from a checkpoint: one its settings name, or its own newest."
      },
      "settings": {
       "$ref": "#/components/schemas/propagator.v1.WorkloadSettings"
@@ -1478,7 +1551,7 @@
     "type": "object"
    },
    "propagator.v1.WorkloadSettings": {
-    "description": "Per-workload settings, set on the workload itself: cedana.ai/* annotations on Kubernetes, and unset elsewhere. (On SLURM a job names its checkpoint with sbatch --cedana-checkpoint, which only its node reads.)",
+    "description": "Per-workload settings, set on the workload itself: cedana.ai/* annotations on Kubernetes, and sbatch's --cedana-checkpoint on SLURM, which the spoke hears from the job's node once it runs.",
     "properties": {
      "checkpointName": {
       "description": "a new execution restores from the latest ready checkpoint of this name",
@@ -4226,6 +4299,25 @@
       "schema": {
        "$ref": "#/components/schemas/propagator.v1.CheckpointState"
       }
+     },
+     {
+      "description": "only these",
+      "in": "query",
+      "name": "ids",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "description": "only the checkpoints with GPU state, or without any",
+      "in": "query",
+      "name": "gpu",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -4237,7 +4329,7 @@
         }
        }
       },
-      "description": "A successful response."
+      "description": "Each without its source's spec, which GetCheckpoint has."
      },
      "default": {
       "content": {
@@ -7110,6 +7202,32 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "description": "only these",
+      "in": "query",
+      "name": "names",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.NodeState"
+      }
+     },
+     {
+      "description": "only the nodes with a GPU, or without one",
+      "in": "query",
+      "name": "gpu",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -7229,6 +7347,25 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "description": "only these",
+      "in": "query",
+      "name": "ids",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "description": "only the operations on what holds a GPU, or on what holds none",
+      "in": "query",
+      "name": "gpu",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -7240,7 +7377,7 @@
         }
        }
       },
-      "description": "A successful response."
+      "description": "Each without its stages and storage metrics, which GetOperation has."
      },
      "default": {
       "content": {
@@ -8876,6 +9013,41 @@
       "description": "Only the workloads that run under Cedana: pods of its runtime class on Kubernetes, jobs a node can checkpoint elsewhere.",
       "in": "query",
       "name": "managed",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "description": "only these",
+      "in": "query",
+      "name": "ids",
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "description": "only the workloads that hold a GPU, or that hold none",
+      "in": "query",
+      "name": "gpu",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "description": "only the workloads with an execution in it",
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.ExecutionState"
+      }
+     },
+     {
+      "description": "only the workloads whose next execution starts from a checkpoint",
+      "in": "query",
+      "name": "restores",
       "schema": {
        "type": "boolean"
       }
