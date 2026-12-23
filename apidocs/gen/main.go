@@ -136,7 +136,11 @@ func write(name string, doc object, p page) {
 				if parameter["name"] == "policy.name" {
 					parameter["name"] = "name"
 				}
-				if text := parameters[parameter["name"].(string)]; parameter["description"] == nil && text != "" {
+				text := parameters[parameter["name"].(string)]
+				if strings.Contains(path, "/namespaces/{namespace}/") && parameter["name"] == "namespace" {
+					text = "A Kubernetes namespace." // Token Factory's, which runs nowhere else
+				}
+				if parameter["description"] == nil && text != "" {
 					parameter["description"] = text
 				}
 			}
