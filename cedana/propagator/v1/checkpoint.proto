@@ -23,6 +23,7 @@ message Checkpoint {
   reserved 13;
   map<string, Part> parts = 15; // what it is made of, by component, from its manifests
   Deprecation deprecation = 14; // set when state is deprecated
+  map<string, string> labels = 16; // as the checkpoint was asked for with
 }
 
 enum CheckpointState {

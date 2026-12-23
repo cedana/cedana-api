@@ -348,6 +348,7 @@ message ListCheckpointsRequest {
   CheckpointState state = 9;
   repeated string ids = 10; // only these
   optional bool gpu = 11; // only the checkpoints with GPU state, or without any
+  map<string, string> labels = 12; // only those with all of these labels
 }
 
 // Each without its source's spec, which GetCheckpoint has.
@@ -375,6 +376,8 @@ message CheckpointRequest {
   string checkpoint_name = 6; // empty for the workload's own, if its settings name one
   string storage = 7; // empty for the workload's or cluster's default
   map<string, string> options = 8; // CRIU options, by name
+  // Kept with the checkpoint, to find it by: at most 32, keys and values of at most 63 characters.
+  map<string, string> labels = 9;
 }
 
 message RestoreRequest {
