@@ -9,8 +9,21 @@ import "tokenfactory/v1/common.proto";
 
 // Training: runs are whatever labels checkpoints and forks with cedana.ai/run, or reports metrics
 // and weights under a run name; a run is its namespace and name. Trainers serve the Tinker API. Reads need list on
-// models.cedana.ai; reporting needs create on checkpoints.cedana.ai in the run's namespace.
+// models.cedana.ai; checkpointing a pod and reporting need create on checkpoints.cedana.ai in the run's namespace.
 service Training {
+  // Checkpoints a running cedana pod under name, leaving it running, and keeps labels with the
+  // checkpoint for its run's lineage. A pod started with the annotation cedana.ai/checkpoint: <name>
+  // restores from the newest ready one.
+  rpc CheckpointPod(CheckpointPodRequest) returns (PodCheckpoint) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/namespaces/{namespace}/pods/{pod}/checkpoints"
+      body: "*"
+    };
+  }
+  // Returns a checkpoint CheckpointPod asked for.
+  rpc GetPodCheckpoint(GetPodCheckpointRequest) returns (PodCheckpoint) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/namespaces/{namespace}/pods/{pod}/checkpoints/{id}"};
+  }
   // Lists the training runs.
   rpc ListRuns(ClusterRequest) returns (ListRunsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/runs"};
@@ -38,6 +51,31 @@ service Training {
   rpc ListTrainers(ClusterRequest) returns (ListTrainersResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/trainers"};
   }
+}
+
+message CheckpointPodRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string pod = 3;
+  string name = 4; // lowercase letters, digits, '.', '_' or '-'
+  // Kept with the checkpoint beside the pod's own cedana.ai/ labels: cedana.ai/ keys, at most 16.
+  map<string, string> labels = 5;
+}
+
+message GetPodCheckpointRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string pod = 3;
+  string id = 4; // the request_id CheckpointPod returned
+}
+
+message PodCheckpoint {
+  string request_id = 1;
+  string name = 2;
+  string status = 3; // queued, pending, ready, failed, unusable
+  string error = 4;
+  string checkpoint_id = 5; // the spoke's checkpoint, once ready
+  bool restorable = 6; // a pod could restore from it now
 }
 
 message ListRunsResponse {
@@ -92,6 +130,8 @@ message Fork {
   map<string, string> labels = 5;
   google.protobuf.Timestamp at = 6;
   bool running = 7;
+  double start_seconds = 8; // from the pod's creation to its container starting: the restore, scheduling included
+  string error = 9; // why its pod failed, if it did
 }
 
 // Numbers a run's own loop reports, for a step or, with pod, one branch.
@@ -100,6 +140,9 @@ message RunMetric {
   string pod = 2; // namespace/name
   map<string, double> metrics = 3;
   google.protobuf.Timestamp at = 4;
+  // With pod: the request_id of the checkpoint its branch started from. A pod that carries on past
+  // a checkpoint reports once per branch.
+  string checkpoint = 5;
 }
 
 message RunWeights {
@@ -127,6 +170,7 @@ message ReportRunMetricsRequest {
   map<string, double> metrics = 6; // 1 to 64
   // Merged into the run's labels: cedana.ai/ keys.
   map<string, string> labels = 7;
+  string checkpoint = 8; // with pod: the request_id of the checkpoint its branch started from
 }
 
 message ReportRunWeightsRequest {

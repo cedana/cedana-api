@@ -2010,6 +2010,10 @@
      "checkpoint": {
       "type": "string"
      },
+     "error": {
+      "description": "why its pod failed, if it did",
+      "type": "string"
+     },
      "labels": {
       "additionalProperties": {
        "type": "string"
@@ -2029,6 +2033,11 @@
      },
      "running": {
       "type": "boolean"
+     },
+     "startSeconds": {
+      "description": "from the pod's creation to its container starting: the restore, scheduling included",
+      "format": "double",
+      "type": "number"
      }
     },
     "type": "object"
@@ -3073,6 +3082,32 @@
     },
     "type": "object"
    },
+   "tokenfactory.v1.PodCheckpoint": {
+    "properties": {
+     "checkpointId": {
+      "description": "the spoke's checkpoint, once ready",
+      "type": "string"
+     },
+     "error": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "requestId": {
+      "type": "string"
+     },
+     "restorable": {
+      "description": "a pod could restore from it now",
+      "type": "boolean"
+     },
+     "status": {
+      "description": "queued, pending, ready, failed, unusable",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "tokenfactory.v1.PreviewContractsResponse": {
     "properties": {
      "models": {
@@ -3383,6 +3418,10 @@
     "properties": {
      "at": {
       "format": "date-time",
+      "type": "string"
+     },
+     "checkpoint": {
+      "description": "With pod: the request_id of the checkpoint its branch started from. A pod that carries on past a checkpoint reports once per branch.",
       "type": "string"
      },
      "metrics": {
@@ -6781,6 +6820,157 @@
     ]
    }
   },
+  "/v1/clusters/{cluster}/namespaces/{namespace}/pods/{pod}/checkpoints": {
+   "post": {
+    "description": "A pod started with the annotation cedana.ai/checkpoint: <name> restores from the newest ready one.",
+    "operationId": "Training_CheckpointPod",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "A Kubernetes namespace.",
+      "in": "path",
+      "name": "namespace",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "pod",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "labels": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "description": "Kept with the checkpoint beside the pod's own cedana.ai/ labels: cedana.ai/ keys, at most 16.",
+          "type": "object"
+         },
+         "name": {
+          "description": "lowercase letters, digits, '.', '_' or '-'",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tokenfactory.v1.PodCheckpoint"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Checkpoints a running cedana pod under name, leaving it running, and keeps labels with the checkpoint for its run's lineage",
+    "tags": [
+     "Training"
+    ]
+   }
+  },
+  "/v1/clusters/{cluster}/namespaces/{namespace}/pods/{pod}/checkpoints/{id}": {
+   "get": {
+    "operationId": "Training_GetPodCheckpoint",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "A Kubernetes namespace.",
+      "in": "path",
+      "name": "namespace",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "pod",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "the request_id CheckpointPod returned",
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/tokenfactory.v1.PodCheckpoint"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns a checkpoint CheckpointPod asked for",
+    "tags": [
+     "Training"
+    ]
+   }
+  },
   "/v1/clusters/{cluster}/namespaces/{namespace}/rollouts/{name}": {
    "delete": {
     "operationId": "Contracts_DeleteRollout",
@@ -7008,6 +7198,10 @@
       "application/json": {
        "schema": {
         "properties": {
+         "checkpoint": {
+          "description": "with pod: the request_id of the checkpoint its branch started from",
+          "type": "string"
+         },
          "labels": {
           "additionalProperties": {
            "type": "string"
@@ -8674,7 +8868,7 @@
         }
        }
       },
-      "description": "Represents a JSON object.\n\nAn unordered key-value map, intending to perfectly capture the semantics of a JSON object. This enables parsing any arbitrary JSON payload as a message field in ProtoJSON format.\n\nThis follows RFC 8259 guidelines for interoperable JSON: notably this type cannot represent large Int64 values or `NaN`/`Infinity` numbers, since the JSON format generally does not support those values in its number type.\n\nIf you do not intend to parse arbitrary JSON into your message, a custom typed message should be preferred instead of using this type."
+      "description": "`Struct` represents a structured data value, consisting of fields which map to dynamically typed values. In some languages, `Struct` might be supported by a native representation. For example, in scripting languages like JS a struct is represented as an object. The details of that representation are described together with the proto support for the language.\n\nThe JSON representation for `Struct` is JSON object."
      },
      "default": {
       "content": {
@@ -8783,7 +8977,7 @@
         }
        }
       },
-      "description": "Represents a JSON object.\n\nAn unordered key-value map, intending to perfectly capture the semantics of a JSON object. This enables parsing any arbitrary JSON payload as a message field in ProtoJSON format.\n\nThis follows RFC 8259 guidelines for interoperable JSON: notably this type cannot represent large Int64 values or `NaN`/`Infinity` numbers, since the JSON format generally does not support those values in its number type.\n\nIf you do not intend to parse arbitrary JSON into your message, a custom typed message should be preferred instead of using this type. (streaming responses)"
+      "description": "`Struct` represents a structured data value, consisting of fields which map to dynamically typed values. In some languages, `Struct` might be supported by a native representation. For example, in scripting languages like JS a struct is represented as an object. The details of that representation are described together with the proto support for the language.\n\nThe JSON representation for `Struct` is JSON object. (streaming responses)"
      },
      "default": {
       "content": {
@@ -9193,7 +9387,7 @@
    "name": "Traffic"
   },
   {
-   "description": "Training: runs are whatever labels checkpoints and forks with cedana.ai/run, or reports metrics and weights under a run name; a run is its namespace and name. Trainers serve the Tinker API. Reads need list on models.cedana.ai; reporting needs create on checkpoints.cedana.ai in the run's namespace.",
+   "description": "Training: runs are whatever labels checkpoints and forks with cedana.ai/run, or reports metrics and weights under a run name; a run is its namespace and name. Trainers serve the Tinker API. Reads need list on models.cedana.ai; checkpointing a pod and reporting need create on checkpoints.cedana.ai in the run's namespace.",
    "name": "Training"
   }
  ],
