@@ -8868,7 +8868,7 @@
         }
        }
       },
-      "description": "`Struct` represents a structured data value, consisting of fields which map to dynamically typed values. In some languages, `Struct` might be supported by a native representation. For example, in scripting languages like JS a struct is represented as an object. The details of that representation are described together with the proto support for the language.\n\nThe JSON representation for `Struct` is JSON object."
+      "description": "Represents a JSON object.\n\nAn unordered key-value map, intending to perfectly capture the semantics of a JSON object. This enables parsing any arbitrary JSON payload as a message field in ProtoJSON format.\n\nThis follows RFC 8259 guidelines for interoperable JSON: notably this type cannot represent large Int64 values or `NaN`/`Infinity` numbers, since the JSON format generally does not support those values in its number type.\n\nIf you do not intend to parse arbitrary JSON into your message, a custom typed message should be preferred instead of using this type."
      },
      "default": {
       "content": {
@@ -8977,7 +8977,7 @@
         }
        }
       },
-      "description": "`Struct` represents a structured data value, consisting of fields which map to dynamically typed values. In some languages, `Struct` might be supported by a native representation. For example, in scripting languages like JS a struct is represented as an object. The details of that representation are described together with the proto support for the language.\n\nThe JSON representation for `Struct` is JSON object. (streaming responses)"
+      "description": "Represents a JSON object.\n\nAn unordered key-value map, intending to perfectly capture the semantics of a JSON object. This enables parsing any arbitrary JSON payload as a message field in ProtoJSON format.\n\nThis follows RFC 8259 guidelines for interoperable JSON: notably this type cannot represent large Int64 values or `NaN`/`Infinity` numbers, since the JSON format generally does not support those values in its number type.\n\nIf you do not intend to parse arbitrary JSON into your message, a custom typed message should be preferred instead of using this type. (streaming responses)"
      },
      "default": {
       "content": {
