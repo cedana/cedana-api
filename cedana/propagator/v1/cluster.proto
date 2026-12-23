@@ -79,6 +79,7 @@ enum NodeState {
   NODE_STATE_READY = 1; // its helper is connected, and its health check found no error
   NODE_STATE_UNHEALTHY = 2; // its helper is connected, and its health check found errors
   NODE_STATE_DISCONNECTED = 3; // its helper is not connected: Cedana is not installed there, or not running
+  NODE_STATE_STARTING = 4; // its helper is connected, and has not said yet what its health check found
 }
 
 // The daemon's health check on a node, as its helper last ran it.

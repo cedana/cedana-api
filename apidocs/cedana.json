@@ -986,7 +986,8 @@
      "NODE_STATE_UNSPECIFIED",
      "NODE_STATE_READY",
      "NODE_STATE_UNHEALTHY",
-     "NODE_STATE_DISCONNECTED"
+     "NODE_STATE_DISCONNECTED",
+     "NODE_STATE_STARTING"
     ],
     "type": "string"
    },
