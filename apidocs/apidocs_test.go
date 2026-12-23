@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 )
@@ -26,10 +25,7 @@ func TestPage(t *testing.T) {
 			}
 			return r
 		}
-		// The old address still opens the page
-		if r := read("/v1/scalar"); r.Request.URL.Path != Path {
-			t.Errorf("/v1/scalar went to %s", r.Request.URL.Path)
-		}
+		read(Path)
 		for _, file := range []string{"docs.css", "docs.js", "scalar.js"} {
 			read(Path + "/" + file)
 		}
@@ -52,17 +48,5 @@ func TestPage(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// Behind the UI's proxy Cedana Cloud's API is under /cloud: the redirect must stay there.
-func TestRedirectIsRelative(t *testing.T) {
-	mux := http.NewServeMux()
-	Register(mux, Cloud)
-	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/scalar", nil))
-	to, err := (&url.URL{Path: "/cloud/v1/scalar"}).Parse(w.Header().Get("Location"))
-	if err != nil || to.Path != "/cloud/v1/docs" {
-		t.Errorf("redirects to %v (%v)", to, err)
 	}
 }

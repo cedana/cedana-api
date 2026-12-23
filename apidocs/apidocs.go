@@ -6,7 +6,6 @@ import (
 	"embed"
 	"net/http"
 	"path"
-	"strings"
 )
 
 //go:generate go run ./gen
@@ -20,11 +19,8 @@ const (
 	Cloud  = "cloud.json"  // Cedana Cloud's, without what only its UI and staff call
 )
 
-// Where the page is served, in every service.
-const (
-	Path   = "/v1/docs"
-	scalar = "/v1/scalar" // where it was before
-)
+// Path is where the page is served, in every service.
+const Path = "/v1/docs"
 
 // Register serves api's page at Path, and its OpenAPI at Path/openapi.json. Neither needs signing
 // in: they show the shape of the API, and trying a call takes the caller's own token.
@@ -53,9 +49,4 @@ func Register(mux *http.ServeMux, api string) {
 	mux.HandleFunc("GET "+Path+"/docs.js", serve("docs.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET "+Path+"/scalar.js", serve("scalar.js.gz", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET "+Path+"/openapi.json", serve(api, "application/json"))
-	// A relative redirect, right behind a proxy that serves the API under a prefix too.
-	mux.HandleFunc("GET "+scalar, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Location", strings.TrimPrefix(Path, "/v1/"))
-		w.WriteHeader(http.StatusFound)
-	})
 }
