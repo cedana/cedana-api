@@ -84,7 +84,7 @@
       "type": "integer"
      },
      "readyNodes": {
-      "description": "with Cedana installed and connected",
+      "description": "with Cedana connected and its health check passed",
       "format": "int32",
       "type": "integer"
      },

@@ -589,7 +589,7 @@ message SignedUsageHour {
 message ClusterRecord {
   string release = 1; // the spoke's version
   int32 nodes = 2;
-  int32 ready_nodes = 3; // with Cedana installed and connected
+  int32 ready_nodes = 3; // with Cedana connected and its health check passed
   int32 gpus = 4;
   map<string, string> versions = 5; // of each component installed, by name
   bool remote_control = 6; // its people may reach it through the organization's gateway
