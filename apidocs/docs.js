@@ -7,8 +7,8 @@ const base = location.pathname.replace(/\/v1\/docs\/?$/, "");
 function signedIn() {
   const pasted = sessionStorage.getItem("cedana.token");
   if (pasted) return pasted;
-  const user = Object.keys(sessionStorage).find((key) => key.startsWith("oidc.user:"));
-  return user ? JSON.parse(sessionStorage.getItem(user)).access_token : "";
+  const user = Object.keys(localStorage).find((key) => key.startsWith("oidc.user:"));
+  return user ? JSON.parse(localStorage.getItem(user)).access_token : "";
 }
 const theme = localStorage.getItem("cedana-ui-theme") ?? "system";
 

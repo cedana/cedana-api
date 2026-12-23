@@ -63,7 +63,7 @@
     "type": "object"
    },
    "cloud.v1.UsageHour": {
-    "description": "One closed hour of the GPU capacity Cedana managed on a cluster, what it is billed by: GPU memory in GiB-hours (CED-2712). Each minute the spoke samples the allocatable GPUs, and their memory, of its nodes that are up with Cedana connected. A missed minute carries the last sample for up to 10 minutes, then counts as zero. A closed hour never changes. A cluster numbers its hours from 1 without gaps, each names the hash of the one before, and it signs each with its usage key, so a missing, changed or invented hour shows.",
+    "description": "One closed hour of the GPU capacity Cedana managed on a cluster, what it is billed by: GPU memory in GiB-hours. Each minute the spoke samples the allocatable GPUs, and their memory, of its nodes that are up with Cedana connected. A missed minute carries the last sample for up to 10 minutes, then counts as zero. A closed hour never changes. A cluster numbers its hours from 1 without gaps, each names the hash of the one before, and it signs each with its usage key, so a missing, changed or invented hour shows.",
     "properties": {
      "carried": {
       "description": "minutes that carried an earlier sample",
@@ -253,7 +253,7 @@
    "propagator.v1.Cluster": {
     "properties": {
      "capabilities": {
-      "description": "What its organization is entitled to, e.g. \"gpu\"; \"token-factory\" only where its spoke also runs Token Factory.",
+      "description": "What its organization is entitled to, e.g. \"gpu\", whether or not the cluster runs it.",
       "items": {
        "type": "string"
       },

@@ -317,7 +317,7 @@
    "cloud.v1.Organization": {
     "properties": {
      "capabilities": {
-      "description": "What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by staff.",
+      "description": "What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by Cedana.",
       "items": {
        "type": "string"
       },

@@ -330,7 +330,7 @@ message Organization {
   string gateway = 3; // host:port its clusters' spokes connect to
   string url = 4; // where its people open the UI
   google.protobuf.Timestamp created_at = 5;
-  // What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by staff.
+  // What the organization may use: gpu, kubernetes, slurm, storage, token-factory. Set by Cedana.
   repeated string capabilities = 6;
   // Its UI's client at the sign-in service, which Cedana Cloud makes once the organization has a
   // URL. Read only.
@@ -560,7 +560,7 @@ message OperationRecord {
 }
 
 // One closed hour of the GPU capacity Cedana managed on a cluster, what it is billed by: GPU
-// memory in GiB-hours (CED-2712). Each minute the spoke samples the allocatable GPUs, and their
+// memory in GiB-hours. Each minute the spoke samples the allocatable GPUs, and their
 // memory, of its nodes that are up with Cedana connected. A missed minute carries the last sample
 // for up to 10 minutes, then counts as zero. A closed hour never changes. A cluster numbers its
 // hours from 1 without gaps, each names the hash of the one before, and it signs each with its
