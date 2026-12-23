@@ -458,6 +458,8 @@ message Release {
   // By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.
   map<string, string> components = 2;
   google.protobuf.Timestamp published_at = 3; // set by Cedana Cloud
+  string chart = 4; // the version of its Helm chart; empty for a release without one
+  string notes = 5; // what is new in it, in Markdown
 }
 
 message CreateBinaryUploadRequest {

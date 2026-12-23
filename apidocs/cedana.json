@@ -4,12 +4,20 @@
    "cloud.v1.Release": {
     "description": "A Cedana release: a version of cedana, whose own files carry that version, and the version of each other component made to go with it.",
     "properties": {
+     "chart": {
+      "description": "the version of its Helm chart; empty for a release without one",
+      "type": "string"
+     },
      "components": {
       "additionalProperties": {
        "type": "string"
       },
       "description": "By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.",
       "type": "object"
+     },
+     "notes": {
+      "description": "what is new in it, in Markdown",
+      "type": "string"
      },
      "publishedAt": {
       "description": "set by Cedana Cloud",
@@ -310,47 +318,71 @@
     ],
     "type": "string"
    },
-   "propagator.v1.ClusterReleases": {
+   "propagator.v1.ClusterRelease": {
     "properties": {
-     "available": {
-      "description": "Cedana Cloud's releases, newest first, as it last listed them: kept in the spoke, so they show and can be picked while Cedana Cloud is away.",
+     "clusterNodes": {
+      "description": "that the cluster has",
+      "format": "int32",
+      "type": "integer"
+     },
+     "images": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "installer": {
+      "$ref": "#/components/schemas/propagator.v1.Installer"
+     },
+     "instructions": {
+      "type": "string"
+     },
+     "listError": {
+      "description": "why the list is not fresh",
+      "type": "string"
+     },
+     "listedAt": {
+      "description": "when Cedana Cloud last listed its releases",
+      "format": "date-time",
+      "type": "string"
+     },
+     "manual": {
+      "description": "Why StartUpgrade is refused, in words, and what upgrades the cluster instead: a command, or the lines to change where Git holds the install. Both empty where StartUpgrade works.",
+      "type": "string"
+     },
+     "mirror": {
+      "description": "Where the install pulls Cedana's images from, when that is not Cedana Cloud, and the images an upgrade to the newest release needs there first.",
+      "type": "string"
+     },
+     "newer": {
+      "description": "The releases it can move to, newest first, with what is new in each. For a pre-release, the newest one alone. Kept in the spoke, so they show while Cedana Cloud is away.",
       "items": {
        "$ref": "#/components/schemas/cloud.v1.Release"
       },
       "type": "array"
      },
-     "availableAsOf": {
-      "description": "when Cedana Cloud last listed them",
-      "format": "date-time",
-      "type": "string"
-     },
-     "availableError": {
-      "description": "why the list is not fresh: Cedana Cloud could not be reached",
-      "type": "string"
-     },
-     "channel": {
-      "description": "the channel followed, if any",
-      "type": "string"
-     },
-     "installed": {
-      "description": "the release the install names (the Helm chart's helper, or install-release.sh's)",
-      "type": "string"
-     },
      "nodes": {
+      "description": "that Cedana is installed on",
+      "format": "int32",
+      "type": "integer"
+     },
+     "prerelease": {
+      "description": "not one of Cedana's releases",
+      "type": "boolean"
+     },
+     "settings": {
+      "description": "What the install was given apart from the chart's defaults. An upgrade keeps all but the pins.",
       "items": {
-       "$ref": "#/components/schemas/propagator.v1.NodeRelease"
+       "$ref": "#/components/schemas/propagator.v1.InstallSetting"
       },
       "type": "array"
      },
-     "overrides": {
-      "additionalProperties": {
-       "type": "string"
-      },
-      "description": "What the install sets by hand to another version than the release it names: component name, or \"plugins-image\", to the version it sets. A release picked for the nodes replaces them.",
-      "type": "object"
+     "upgrade": {
+      "$ref": "#/components/schemas/propagator.v1.Upgrade",
+      "description": "the one running, or the last one"
      },
-     "target": {
-      "description": "the release picked for the nodes; empty for the install's",
+     "version": {
+      "description": "e.g. v1.2.0; what a pre-release was built from, e.g. a branch",
       "type": "string"
      }
     },
@@ -519,6 +551,38 @@
      }
     },
     "type": "object"
+   },
+   "propagator.v1.InstallSetting": {
+    "properties": {
+     "name": {
+      "description": "as the chart names it, e.g. checkpoint.dir",
+      "type": "string"
+     },
+     "pin": {
+      "description": "it holds a part of Cedana at a version of its own: an upgrade drops it, since the parts must match",
+      "type": "boolean"
+     },
+     "secret": {
+      "type": "boolean"
+     },
+     "value": {
+      "description": "empty for a secret",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.Installer": {
+    "description": "What installed Cedana in the cluster.",
+    "enum": [
+     "INSTALLER_UNSPECIFIED",
+     "INSTALLER_HELM",
+     "INSTALLER_ARGO_CD",
+     "INSTALLER_FLUX",
+     "INSTALLER_SCRIPT",
+     "INSTALLER_OTHER"
+    ],
+    "type": "string"
    },
    "propagator.v1.ListCheckpointsResponse": {
     "description": "Each without its source's spec, which GetCheckpoint has.",
@@ -938,47 +1002,6 @@
      }
     },
     "type": "object"
-   },
-   "propagator.v1.NodeRelease": {
-    "properties": {
-     "gpuWorkloads": {
-      "description": "of those, the ones using GPUs",
-      "format": "int32",
-      "type": "integer"
-     },
-     "message": {
-      "description": "why it failed, or how it upgrades instead",
-      "type": "string"
-     },
-     "node": {
-      "type": "string"
-     },
-     "release": {
-      "description": "the picked release it runs; empty for the install's",
-      "type": "string"
-     },
-     "state": {
-      "$ref": "#/components/schemas/propagator.v1.NodeReleaseState"
-     },
-     "workloads": {
-      "description": "Cedana workloads running on it, which it waits for before it upgrades",
-      "format": "int32",
-      "type": "integer"
-     }
-    },
-    "type": "object"
-   },
-   "propagator.v1.NodeReleaseState": {
-    "enum": [
-     "NODE_RELEASE_STATE_UNSPECIFIED",
-     "NODE_RELEASE_STATE_CURRENT",
-     "NODE_RELEASE_STATE_WAITING",
-     "NODE_RELEASE_STATE_UPGRADING",
-     "NODE_RELEASE_STATE_FAILED",
-     "NODE_RELEASE_STATE_DISCONNECTED",
-     "NODE_RELEASE_STATE_MANUAL"
-    ],
-    "type": "string"
    },
    "propagator.v1.NodeState": {
     "description": "Whether Cedana can work on a node.",
@@ -1488,6 +1511,66 @@
      "TRIGGER_MAINTENANCE",
      "TRIGGER_DECLARATIVE",
      "TRIGGER_TOKEN_FACTORY"
+    ],
+    "type": "string"
+   },
+   "propagator.v1.Upgrade": {
+    "properties": {
+     "actor": {
+      "type": "string"
+     },
+     "finishedAt": {
+      "description": "unset while it runs",
+      "format": "date-time",
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "message": {
+      "description": "why it failed or was rolled back",
+      "type": "string"
+     },
+     "nodes": {
+      "description": "that it waits for: those that were up when it started",
+      "format": "int32",
+      "type": "integer"
+     },
+     "nodesReady": {
+      "description": "that run the new release and are healthy",
+      "format": "int32",
+      "type": "integer"
+     },
+     "operations": {
+      "description": "running checkpoints and restores it waits for",
+      "format": "int32",
+      "type": "integer"
+     },
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.UpgradeState"
+     },
+     "to": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.UpgradeState": {
+    "enum": [
+     "UPGRADE_STATE_UNSPECIFIED",
+     "UPGRADE_STATE_WAITING",
+     "UPGRADE_STATE_CHECKING",
+     "UPGRADE_STATE_UPGRADING",
+     "UPGRADE_STATE_VERIFYING",
+     "UPGRADE_STATE_ROLLING_BACK",
+     "UPGRADE_STATE_SUCCEEDED",
+     "UPGRADE_STATE_FAILED",
+     "UPGRADE_STATE_ROLLED_BACK",
+     "UPGRADE_STATE_CANCELLED"
     ],
     "type": "string"
    },
@@ -7966,10 +8049,10 @@
     ]
    }
   },
-  "/v1/clusters/{cluster}/releases": {
+  "/v1/clusters/{cluster}/release": {
    "get": {
     "description": "Needs \"get releases\".",
-    "operationId": "Releases_GetReleases",
+    "operationId": "Releases_GetRelease",
     "parameters": [
      {
       "description": "The cluster's id. At its own spoke, `local` too.",
@@ -7986,7 +8069,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/propagator.v1.ClusterReleases"
+         "$ref": "#/components/schemas/propagator.v1.ClusterRelease"
         }
        }
       },
@@ -8003,14 +8086,59 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Returns the release picked for the nodes, those to pick from, and each node's progress",
+    "summary": "Returns the release the cluster runs, the newer ones there are, and how the upgrade to one goes",
     "tags": [
      "Releases"
     ]
-   },
+   }
+  },
+  "/v1/clusters/{cluster}/release:cancelUpgrade": {
    "post": {
     "description": "Needs \"update releases\".",
-    "operationId": "Releases_SetRelease",
+    "operationId": "Releases_CancelUpgrade",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.ClusterRelease"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Cancels an upgrade that still waits: once it changes the cluster, it ends by itself",
+    "tags": [
+     "Releases"
+    ]
+   }
+  },
+  "/v1/clusters/{cluster}/release:upgrade": {
+   "post": {
+    "description": "A job in the cluster runs the Helm upgrade, with the settings the install has: it waits for running checkpoints and restores, checks that the settings still fit before it changes anything, and rolls back when a node does not come up healthy. Refused where ClusterRelease.manual says why. Needs \"update releases\".",
+    "operationId": "Releases_StartUpgrade",
     "parameters": [
      {
       "description": "The cluster's id. At its own spoke, `local` too.",
@@ -8027,12 +8155,8 @@
       "application/json": {
        "schema": {
         "properties": {
-         "channel": {
-          "description": "\"stable\" moves the nodes to each newer stable release once it is published; empty stays on version.",
-          "type": "string"
-         },
          "version": {
-          "description": "A release Cedana Cloud lists, or empty for the one the install names. With a channel, empty for the channel's newest.",
+          "description": "of one of ClusterRelease.newer",
           "type": "string"
          }
         },
@@ -8047,7 +8171,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/propagator.v1.ClusterReleases"
+         "$ref": "#/components/schemas/propagator.v1.ClusterRelease"
         }
        }
       },
@@ -8064,7 +8188,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Picks the release the nodes run, or a channel to follow",
+    "summary": "Upgrades the cluster to a release",
     "tags": [
      "Releases"
     ]
@@ -9165,7 +9289,7 @@
    "name": "Usage"
   },
   {
-   "description": "The Cedana release the cluster's nodes run. The spoke, helper and UI images are the install's (the Helm chart's); a release picked here installs that release's cedana and plugins on each node, through the spoke, once the node runs no Cedana workloads.",
+   "description": "The Cedana release the cluster runs, and its upgrade to another. The whole cluster runs one: every node, the spoke, the helper and the UI change together, or not at all.",
    "name": "Releases"
   },
   {

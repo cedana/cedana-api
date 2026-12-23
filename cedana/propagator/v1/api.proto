@@ -159,21 +159,28 @@ service Usage {
   }
 }
 
-// The Cedana release the cluster's nodes run. The spoke, helper and UI images are the install's
-// (the Helm chart's); a release picked here installs that release's cedana and plugins on each node,
-// through the spoke, once the node runs no Cedana workloads.
+// The Cedana release the cluster runs, and its upgrade to another. The whole cluster runs one: every
+// node, the spoke, the helper and the UI change together, or not at all.
 service Releases {
-  // Returns the release picked for the nodes, those to pick from, and each node's progress. Needs "get
-  // releases".
-  rpc GetReleases(GetReleasesRequest) returns (ClusterReleases) {
-    option (google.api.http) = {get: "/v1/clusters/{cluster}/releases"};
+  // Returns the release the cluster runs, the newer ones there are, and how the upgrade to one goes.
+  // Needs "get releases".
+  rpc GetRelease(GetReleaseRequest) returns (ClusterRelease) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/release"};
   }
-  // Picks the release the nodes run, or a channel to follow. Needs "update releases".
-  rpc SetRelease(SetReleaseRequest) returns (ClusterReleases) {
+  // Upgrades the cluster to a release. A job in the cluster runs the Helm upgrade, with the settings
+  // the install has: it waits for running checkpoints and restores, checks that the settings still
+  // fit before it changes anything, and rolls back when a node does not come up healthy. Refused where
+  // ClusterRelease.manual says why. Needs "update releases".
+  rpc StartUpgrade(StartUpgradeRequest) returns (ClusterRelease) {
     option (google.api.http) = {
-      post: "/v1/clusters/{cluster}/releases"
+      post: "/v1/clusters/{cluster}/release:upgrade"
       body: "*"
     };
+  }
+  // Cancels an upgrade that still waits: once it changes the cluster, it ends by itself. Needs "update
+  // releases".
+  rpc CancelUpgrade(CancelUpgradeRequest) returns (ClusterRelease) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/release:cancelUpgrade"};
   }
 }
 
@@ -196,52 +203,84 @@ service Telemetry {
   }
 }
 
-message GetReleasesRequest {
+message GetReleaseRequest {
   string cluster = 1;
 }
 
-message SetReleaseRequest {
+message StartUpgradeRequest {
   string cluster = 1;
-  // A release Cedana Cloud lists, or empty for the one the install names. With a channel, empty
-  // for the channel's newest.
-  string version = 2;
-  // "stable" moves the nodes to each newer stable release once it is published; empty stays on
-  // version.
-  string channel = 3;
+  string version = 2; // of one of ClusterRelease.newer
 }
 
-message ClusterReleases {
-  string installed = 1; // the release the install names (the Helm chart's helper, or install-release.sh's)
-  string target = 2; // the release picked for the nodes; empty for the install's
-  string channel = 3; // the channel followed, if any
-  // Cedana Cloud's releases, newest first, as it last listed them: kept in the spoke, so they show
-  // and can be picked while Cedana Cloud is away.
-  repeated cloud.v1.Release available = 4;
-  google.protobuf.Timestamp available_as_of = 5; // when Cedana Cloud last listed them
-  string available_error = 6; // why the list is not fresh: Cedana Cloud could not be reached
-  repeated NodeRelease nodes = 7;
-  // What the install sets by hand to another version than the release it names: component name,
-  // or "plugins-image", to the version it sets. A release picked for the nodes replaces them.
-  map<string, string> overrides = 8;
+message CancelUpgradeRequest {
+  string cluster = 1;
 }
 
-message NodeRelease {
-  string node = 1;
-  string release = 2; // the picked release it runs; empty for the install's
-  NodeReleaseState state = 3;
-  int32 workloads = 4; // Cedana workloads running on it, which it waits for before it upgrades
-  int32 gpu_workloads = 5; // of those, the ones using GPUs
-  string message = 6; // why it failed, or how it upgrades instead
+message ClusterRelease {
+  string version = 1; // e.g. v1.2.0; what a pre-release was built from, e.g. a branch
+  bool prerelease = 2; // not one of Cedana's releases
+  // The releases it can move to, newest first, with what is new in each. For a pre-release, the newest
+  // one alone. Kept in the spoke, so they show while Cedana Cloud is away.
+  repeated cloud.v1.Release newer = 3;
+  google.protobuf.Timestamp listed_at = 4; // when Cedana Cloud last listed its releases
+  string list_error = 5; // why the list is not fresh
+  Installer installer = 6;
+  // Why StartUpgrade is refused, in words, and what upgrades the cluster instead: a command, or the
+  // lines to change where Git holds the install. Both empty where StartUpgrade works.
+  string manual = 7;
+  string instructions = 8;
+  // What the install was given apart from the chart's defaults. An upgrade keeps all but the pins.
+  repeated InstallSetting settings = 9;
+  // Where the install pulls Cedana's images from, when that is not Cedana Cloud, and the images an
+  // upgrade to the newest release needs there first.
+  string mirror = 10;
+  repeated string images = 11;
+  int32 nodes = 12; // that Cedana is installed on
+  int32 cluster_nodes = 13; // that the cluster has
+  Upgrade upgrade = 14; // the one running, or the last one
 }
 
-enum NodeReleaseState {
-  NODE_RELEASE_STATE_UNSPECIFIED = 0;
-  NODE_RELEASE_STATE_CURRENT = 1; // it runs the cluster's release
-  NODE_RELEASE_STATE_WAITING = 2; // for its Cedana workloads to end: plugins are never replaced under them
-  NODE_RELEASE_STATE_UPGRADING = 3;
-  NODE_RELEASE_STATE_FAILED = 4; // tried again once the release is picked again
-  NODE_RELEASE_STATE_DISCONNECTED = 5; // its helper is not connected
-  NODE_RELEASE_STATE_MANUAL = 6; // it upgrades with its install only, as the nodes of SLURM and a single machine do
+// What installed Cedana in the cluster.
+enum Installer {
+  INSTALLER_UNSPECIFIED = 0;
+  INSTALLER_HELM = 1;
+  INSTALLER_ARGO_CD = 2;
+  INSTALLER_FLUX = 3;
+  INSTALLER_SCRIPT = 4; // Cedana's own, on SLURM and a single machine
+  INSTALLER_OTHER = 5; // Kubernetes manifests applied by something else
+}
+
+message InstallSetting {
+  string name = 1; // as the chart names it, e.g. checkpoint.dir
+  string value = 2; // empty for a secret
+  bool secret = 3;
+  bool pin = 4; // it holds a part of Cedana at a version of its own: an upgrade drops it, since the parts must match
+}
+
+message Upgrade {
+  string from = 1;
+  string to = 2;
+  UpgradeState state = 3;
+  string message = 4; // why it failed or was rolled back
+  string actor = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp finished_at = 7; // unset while it runs
+  int32 operations = 8; // running checkpoints and restores it waits for
+  int32 nodes_ready = 9; // that run the new release and are healthy
+  int32 nodes = 10; // that it waits for: those that were up when it started
+}
+
+enum UpgradeState {
+  UPGRADE_STATE_UNSPECIFIED = 0;
+  UPGRADE_STATE_WAITING = 1; // for running checkpoints and restores to end; nothing has changed
+  UPGRADE_STATE_CHECKING = 2; // that the settings fit the new release; nothing has changed
+  UPGRADE_STATE_UPGRADING = 3; // everything is replaced
+  UPGRADE_STATE_VERIFYING = 4; // that every node comes back healthy
+  UPGRADE_STATE_ROLLING_BACK = 5;
+  UPGRADE_STATE_SUCCEEDED = 6;
+  UPGRADE_STATE_FAILED = 7; // before anything changed, or it could not be rolled back: message says which
+  UPGRADE_STATE_ROLLED_BACK = 8; // it runs what it ran before
+  UPGRADE_STATE_CANCELLED = 9;
 }
 
 message ListUsageHoursRequest {

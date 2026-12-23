@@ -16,7 +16,7 @@ service NodeAgent {
 
 message NodeMessage {
   oneof message {
-    NodeHello hello = 1; // first, and again once the node runs another release
+    NodeHello hello = 1; // first, and again once the daemon answers what it lacked
     // An operation as far as this node has got with it. Sent for work the spoke gave, and for
     // operations that start on the node, such as a restore when a new execution carries a
     // checkpoint name. Stages are added to the ones already sent.
@@ -24,12 +24,12 @@ message NodeMessage {
     Checkpoint checkpoint = 3; // the manifest of a checkpoint this node finished writing
     StorageResult storage = 4; // the answer to Work.storage
     Checkpointable checkpointable = 5;
-    ReleaseResult release = 7; // the answer to Work.release, once it is done
     NodeHealth health = 8; // after the hello, and every few minutes
   }
   // Set on an operation or a checkpoint: the node keeps it, and sends it again on each new stream,
   // until the spoke acknowledges it (Work.ack). The spoke takes the same report twice as once.
   uint64 seq = 6;
+  reserved 7;
 }
 
 // The workloads on this node it can checkpoint, where the node is what knows: on SLURM, the jobs
@@ -48,8 +48,7 @@ message NodeHello {
   // its restore stage), so the spoke waits for that instead of taking a started container as
   // a restored one.
   bool restore_reports = 5;
-  string release = 6; // the picked release the node runs; empty for the one its install names
-  bool upgrades = 7; // it takes Work.release
+  reserved 6, 7;
   // The node's NVIDIA GPUs, as its driver lists them. The spoke takes a GPU's memory from here where
   // the cluster does not say it, as on SLURM. Sent in a second hello when the driver loads later.
   repeated Gpu gpus = 8;
@@ -62,21 +61,9 @@ message Work {
     CheckpointWork checkpoint = 2;
     bool cancel = 3;
     StorageWork storage = 4; // not part of an operation
-    ReleaseWork release = 6; // not part of an operation
   }
   uint64 ack = 5; // alone: the spoke has the node's report with this NodeMessage.seq
-}
-
-// Install a release's cedana and plugins on the node, now: the spoke sends it only to a node that
-// runs no Cedana workloads. An empty version goes back to the release the node's install names.
-message ReleaseWork {
-  string version = 1;
-  map<string, string> components = 2; // as cloud.v1.Release names them
-}
-
-message ReleaseResult {
-  string version = 1;
-  string error = 2; // empty when it worked
+  reserved 6;
 }
 
 message CheckpointWork {

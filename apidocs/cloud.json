@@ -463,12 +463,20 @@
    "cloud.v1.Release": {
     "description": "A Cedana release: a version of cedana, whose own files carry that version, and the version of each other component made to go with it.",
     "properties": {
+     "chart": {
+      "description": "the version of its Helm chart; empty for a release without one",
+      "type": "string"
+     },
      "components": {
       "additionalProperties": {
        "type": "string"
       },
       "description": "By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.",
       "type": "object"
+     },
+     "notes": {
+      "description": "what is new in it, in Markdown",
+      "type": "string"
      },
      "publishedAt": {
       "description": "set by Cedana Cloud",
