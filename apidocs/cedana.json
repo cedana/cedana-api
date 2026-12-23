@@ -331,6 +331,7 @@
       "type": "string"
      },
      "workloadId": {
+      "description": "empty when several of the name, one after the other, had them",
       "type": "string"
      }
     },
@@ -1325,7 +1326,7 @@
       "type": "string"
      },
      "failures": {
-      "description": "the most first",
+      "description": "the most first; restores that started fresh included",
       "items": {
        "$ref": "#/components/schemas/propagator.v1.OperationsSummary.FailureCount"
       },
@@ -1395,7 +1396,7 @@
       "type": "string"
      },
      "stages": {
-      "description": "in the order they run, of the last 1000",
+      "description": "Of the last 1000, in the order they run: the time each took itself, without the stages within it.",
       "items": {
        "$ref": "#/components/schemas/propagator.v1.OperationsSummary.StageTime"
       },

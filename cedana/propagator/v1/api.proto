@@ -491,7 +491,7 @@ message CheckpointsSummary {
     int64 size_bytes = 3;
   }
   message WorkloadCheckpoints {
-    string workload_id = 1;
+    string workload_id = 1; // empty when several of the name, one after the other, had them
     string namespace = 2;
     string name = 3;
     int64 checkpoints = 4;
@@ -570,7 +570,7 @@ message SummarizeOperationsRequest {
 
 message OperationsSummary {
   repeated KindSummary kinds = 1; // those there are: checkpoints, then restores
-  repeated FailureCount failures = 2; // the most first
+  repeated FailureCount failures = 2; // the most first; restores that started fresh included
   google.protobuf.Timestamp start_time = 3;
   google.protobuf.Timestamp end_time = 4;
   // The operations over that time, in equal parts, earliest first; parts without any are left out.
@@ -592,7 +592,8 @@ message OperationsSummary {
     google.protobuf.Duration median = 3;
     google.protobuf.Duration p95 = 4;
     google.protobuf.Duration resumed = 5; // of all together (see Operation.resumed)
-    repeated StageTime stages = 6; // in the order they run, of the last 1000
+    // Of the last 1000, in the order they run: the time each took itself, without the stages within it.
+    repeated StageTime stages = 6;
   }
   message StageTime {
     string name = 1;
