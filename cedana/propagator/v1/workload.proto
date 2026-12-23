@@ -68,6 +68,6 @@ message Task {
 // sbatch's --cedana-checkpoint on SLURM, which the spoke hears from the job's node once it runs.
 message WorkloadSettings {
   string checkpoint_name = 1; // a new execution restores from the latest ready checkpoint of this name
-  string storage = 2; // where its checkpoints go, e.g. "s3://bucket/prefix"; empty for the cluster default
+  string checkpoint_dir = 2; // where its checkpoints go, e.g. "s3://bucket/prefix"; empty for the cluster's own
   map<string, string> options = 3;
 }

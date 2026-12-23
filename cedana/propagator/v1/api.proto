@@ -4,6 +4,7 @@ package propagator.v1;
 
 import "cloud/v1/cloud.proto";
 import "google/api/annotations.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 import "propagator/v1/checkpoint.proto";
@@ -38,6 +39,10 @@ service Clusters {
   rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes"};
   }
+  // Counts the nodes by state, and by what hardware they are. Needs "list nodes".
+  rpc SummarizeNodes(SummarizeNodesRequest) returns (NodesSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes:summary"};
+  }
   // Says who the caller is and what they may do. A UI hides the rest. Any signed-in caller may.
   rpc GetAccess(GetAccessRequest) returns (Access) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/access"};
@@ -52,6 +57,11 @@ service Workloads {
   rpc ListWorkloads(ListWorkloadsRequest) returns (ListWorkloadsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads"};
   }
+  // Counts the workloads, and those with a checkpoint to go back to. Needs "list workloads": in the
+  // namespace when one is named, else across the cluster.
+  rpc SummarizeWorkloads(SummarizeWorkloadsRequest) returns (WorkloadsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads:summary"};
+  }
   // Returns one workload. Needs "get workloads".
   rpc GetWorkload(GetWorkloadRequest) returns (Workload) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads/{id}"};
@@ -64,6 +74,12 @@ service Checkpoints {
   // else each one they may "get".
   rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints"};
+  }
+  // Counts the checkpoints and what they take, by where they are and by workload. The filters are
+  // ListCheckpoints's. Needs "list checkpoints": in the namespace when one is named, else across the
+  // cluster.
+  rpc SummarizeCheckpoints(SummarizeCheckpointsRequest) returns (CheckpointsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints:summary"};
   }
   // Returns one checkpoint. Needs "get checkpoints".
   rpc GetCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
@@ -108,6 +124,12 @@ service Operations {
   // else each one they may "get".
   rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/operations"};
+  }
+  // Sums up the operations of a time: how they ended, how long they took, why they failed. The filters
+  // are ListOperations's. Needs "list operations": in the namespace when one is named, else across the
+  // cluster.
+  rpc SummarizeOperations(SummarizeOperationsRequest) returns (OperationsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations:summary"};
   }
   // Returns one operation, with its stages. Needs "get operations".
   rpc GetOperation(GetOperationRequest) returns (Operation) {
@@ -331,6 +353,38 @@ message ListNodesResponse {
   int32 ready = 4; // of those, the ready ones
 }
 
+message SummarizeNodesRequest {
+  string cluster = 1;
+}
+
+message NodesSummary {
+  int32 total = 1;
+  repeated StateCount states = 2; // those there are
+  repeated Hardware hardware = 3; // with GPUs first, then the most nodes
+  double cpus = 4; // of all nodes together
+  int64 memory_bytes = 5;
+  int32 gpus = 6;
+  int64 gpu_memory_bytes = 7;
+
+  message StateCount {
+    NodeState state = 1;
+    int32 nodes = 2;
+  }
+  // Nodes with the same GPUs, or without any, of the same instance type.
+  message Hardware {
+    string gpu_model = 1; // empty for nodes without GPUs
+    int32 gpus = 2; // in each node
+    int64 gpu_memory_bytes = 3; // of each GPU
+    string instance_type = 4;
+    string arch = 5;
+    double cpus = 6; // of each node, when all have the same
+    int64 memory_bytes = 7; // of each node, when all have the same
+    int32 nodes = 8;
+    int32 ready = 9;
+    int32 preemptible = 10;
+  }
+}
+
 message GetAccessRequest {
   string cluster = 1;
   string namespace = 2;
@@ -360,6 +414,7 @@ message ListWorkloadsRequest {
   optional bool gpu = 10; // only the workloads that hold a GPU, or that hold none
   ExecutionState state = 11; // only the workloads with an execution in it
   bool restores = 12; // only the workloads whose next execution starts from a checkpoint
+  optional bool checkpointed = 13; // only the workloads with a ready checkpoint, or without one
 }
 
 // Workloads by namespace and name, a page at a time.
@@ -367,6 +422,19 @@ message ListWorkloadsResponse {
   repeated Workload workloads = 1;
   string next_page_token = 2;
   int32 total = 3; // every workload that matches, on every page
+}
+
+message SummarizeWorkloadsRequest {
+  string cluster = 1;
+  string namespace = 2;
+}
+
+message WorkloadsSummary {
+  int32 total = 1;
+  int32 managed = 2; // run under Cedana (see ListWorkloadsRequest.managed)
+  int32 gpu = 3; // hold a GPU
+  int32 checkpointed = 4; // of the managed, those with a ready checkpoint
+  int32 restored = 5; // of the managed, those that run on from a checkpoint
 }
 
 message GetWorkloadRequest {
@@ -398,6 +466,40 @@ message ListCheckpointsResponse {
   optional int32 total = 3;
 }
 
+message SummarizeCheckpointsRequest {
+  string cluster = 1;
+  string name = 2;
+  string workload_id = 3;
+  string namespace = 4;
+  bool all_sources = 5;
+  string policy = 6;
+  CheckpointState state = 7;
+  optional bool gpu = 8;
+}
+
+message CheckpointsSummary {
+  int64 total = 1;
+  int64 size_bytes = 2;
+  int64 restored = 3; // those a workload was restored from at least once, while the spoke keeps its operations
+  google.protobuf.Timestamp newest = 4;
+  repeated Tier tiers = 5; // where their data is, most of it first
+  repeated WorkloadCheckpoints workloads = 6; // the 10 whose checkpoints take the most
+
+  message Tier {
+    StorageTier tier = 1;
+    int64 checkpoints = 2;
+    int64 size_bytes = 3;
+  }
+  message WorkloadCheckpoints {
+    string workload_id = 1;
+    string namespace = 2;
+    string name = 3;
+    int64 checkpoints = 4;
+    int64 size_bytes = 5;
+    google.protobuf.Timestamp newest = 6;
+  }
+}
+
 message GetCheckpointRequest {
   string cluster = 1;
   string id = 2;
@@ -412,7 +514,7 @@ message CheckpointRequest {
   // Refuse unless this is still the workload's running execution.
   string execution_id = 5;
   string checkpoint_name = 6; // empty for the workload's own, if its settings name one
-  string storage = 7; // empty for the workload's or cluster's default
+  string checkpoint_dir = 7; // empty for the workload's or the cluster's own
   map<string, string> options = 8; // CRIU options, by name
 }
 
@@ -447,6 +549,66 @@ message ListOperationsResponse {
   // Every operation that matches, on every page. Set only when the caller may list all of them;
   // unset when the list is filtered to what the caller may get.
   optional int32 total = 3;
+}
+
+message SummarizeOperationsRequest {
+  string cluster = 1;
+  OperationKind kind = 2;
+  OperationState state = 3;
+  string workload_id = 4;
+  string checkpoint_id = 5;
+  string namespace = 6;
+  Trigger trigger = 7;
+  string policy = 8;
+  string node = 9;
+  optional bool gpu = 10;
+  // Operations started from start up to, not including, end: the last 7 days when unset.
+  google.protobuf.Timestamp start_time = 11;
+  google.protobuf.Timestamp end_time = 12;
+  int32 buckets = 13; // how many parts to count the time in; 60 when unset, 200 at most
+}
+
+message OperationsSummary {
+  repeated KindSummary kinds = 1; // those there are: checkpoints, then restores
+  repeated FailureCount failures = 2; // the most first
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  // The operations over that time, in equal parts, earliest first; parts without any are left out.
+  repeated Bucket buckets = 5;
+
+  // How operations ended.
+  message Outcomes {
+    int64 succeeded = 1;
+    int64 failed = 2; // timed out included
+    int64 started_fresh = 3; // restores that failed, whose workload the runtime started fresh instead
+    int64 unconfirmed = 4;
+    int64 cancelled = 5;
+    int64 running = 6;
+  }
+  message KindSummary {
+    OperationKind kind = 1;
+    Outcomes outcomes = 2;
+    // Of those that succeeded.
+    google.protobuf.Duration median = 3;
+    google.protobuf.Duration p95 = 4;
+    google.protobuf.Duration resumed = 5; // of all together (see Operation.resumed)
+    repeated StageTime stages = 6; // in the order they run, of the last 1000
+  }
+  message StageTime {
+    string name = 1;
+    google.protobuf.Duration median = 2;
+    google.protobuf.Duration p95 = 3;
+  }
+  message FailureCount {
+    OperationKind kind = 1;
+    FailureReason reason = 2;
+    int64 count = 3;
+  }
+  message Bucket {
+    google.protobuf.Timestamp start = 1;
+    Outcomes checkpoints = 2;
+    Outcomes restores = 3;
+  }
 }
 
 message GetOperationRequest {

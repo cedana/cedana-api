@@ -70,7 +70,7 @@ message CheckpointWork {
   string checkpoint_id = 1;
   string checkpoint_name = 2;
   Workload workload = 3; // with only the execution to checkpoint, and only this node's tasks
-  string storage = 4; // empty for the node's default
+  string checkpoint_dir = 4; // empty for the node's own
   map<string, string> options = 5;
   bytes spec = 6; // the scheduler's own description of the execution, kept in the manifest to restore from
 }
