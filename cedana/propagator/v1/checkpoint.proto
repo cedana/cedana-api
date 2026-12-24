@@ -106,8 +106,8 @@ enum Restorability {
 
 // How many of a cluster's checkpoints a release can restore.
 message RestorabilityCounts {
-  int64 restorable = 1; // those that expire among them
-  int64 expiring = 2;
+  int64 restorable = 1;
+  int64 expiring = 2; // restorable still, and not among those
   int64 too_old = 3;
   int64 too_new = 4;
   int64 too_old_bytes = 5; // what those too old take in storage
