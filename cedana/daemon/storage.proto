@@ -4,6 +4,8 @@ package daemon;
 
 message DeletePathReq {
   string Path = 1;
+  // Delete the dump but keep its manifest, marked with DeletedAt, as the dump's record.
+  bool KeepManifest = 2;
 }
 
 message DeletePathResp {}
