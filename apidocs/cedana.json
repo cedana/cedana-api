@@ -558,6 +558,40 @@
     ],
     "type": "string"
    },
+   "propagator.v1.ExecutionsSummary": {
+    "description": "A workload's current executions, counted.",
+    "properties": {
+     "gpus": {
+      "description": "held between them",
+      "format": "int32",
+      "type": "integer"
+     },
+     "states": {
+      "description": "those there are, by state",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.ExecutionsSummary.State"
+      },
+      "type": "array"
+     },
+     "total": {
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.ExecutionsSummary.State": {
+    "properties": {
+     "executions": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.ExecutionState"
+     }
+    },
+    "type": "object"
+   },
    "propagator.v1.Fact": {
     "properties": {
      "values": {
@@ -1924,7 +1958,7 @@
       "type": "string"
      },
      "executions": {
-      "description": "current ones; history comes from operations",
+      "description": "Current ones; history comes from operations. In a list, at most 10 of each workload's, those that failed or wait first: a workload may have one on every node.",
       "items": {
        "$ref": "#/components/schemas/propagator.v1.Execution"
       },
@@ -1961,6 +1995,10 @@
      },
      "settings": {
       "$ref": "#/components/schemas/propagator.v1.WorkloadSettings"
+     },
+     "summary": {
+      "$ref": "#/components/schemas/propagator.v1.ExecutionsSummary",
+      "description": "of all of them"
      }
     },
     "type": "object"
