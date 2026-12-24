@@ -585,6 +585,40 @@
     ],
     "type": "string"
    },
+   "propagator.v1.ExecutionsSummary": {
+    "description": "A workload's current executions, counted.",
+    "properties": {
+     "gpus": {
+      "description": "held between them",
+      "format": "int32",
+      "type": "integer"
+     },
+     "states": {
+      "description": "those there are, by state",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.ExecutionsSummary.State"
+      },
+      "type": "array"
+     },
+     "total": {
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.ExecutionsSummary.State": {
+    "properties": {
+     "executions": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.ExecutionState"
+     }
+    },
+    "type": "object"
+   },
    "propagator.v1.Fact": {
     "properties": {
      "values": {
@@ -1995,7 +2029,7 @@
       "type": "string"
      },
      "executions": {
-      "description": "current ones; history comes from operations",
+      "description": "Current ones; history comes from operations. In a list, at most 10 of each workload's, those that failed or wait first: a workload may have one on every node.",
       "items": {
        "$ref": "#/components/schemas/propagator.v1.Execution"
       },
@@ -2032,6 +2066,10 @@
      },
      "settings": {
       "$ref": "#/components/schemas/propagator.v1.WorkloadSettings"
+     },
+     "summary": {
+      "$ref": "#/components/schemas/propagator.v1.ExecutionsSummary",
+      "description": "of all of them"
      }
     },
     "type": "object"
@@ -4556,7 +4594,7 @@
   }
  },
  "info": {
-  "description": "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\nA cluster's spoke serves it for that cluster, which it also answers for under the name `local`. An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\nEvery call carries a bearer token. At a gateway it is the token of a signed-in person. At a spoke it is the cluster's own: a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), or a session on a single machine (`cedana machine session`).\n\n```sh\ncurl \"$URL/v1/clusters/local/operations\" -H \"Authorization: Bearer $TOKEN\"\n```\n\nThe spoke then checks what that user may do with the cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\nLists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
+  "description": "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\nA cluster's spoke serves it for that cluster, which it also answers for under the name `local`. An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\nEvery call carries a bearer token. At a gateway it is an access key, which people create in the UI under Settings, or the token of a signed-in person. At a spoke it is the cluster's own: a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), or a session on a single machine (`cedana machine session`).\n\n```sh\ncurl \"$URL/v1/clusters/local/operations\" -H \"Authorization: Bearer $TOKEN\"\n```\n\nThe spoke then checks what that user may do with the cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\nLists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
   "title": "Cedana API",
   "version": "v1"
  },

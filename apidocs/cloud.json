@@ -1,6 +1,55 @@
 {
  "components": {
   "schemas": {
+   "cloud.v1.AccessKey": {
+    "properties": {
+     "clusters": {
+      "description": "the clusters it reaches, by id; empty for all. A machine's reaches none",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "createdAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "expiresAt": {
+      "description": "When it stops working. A machine's stays while it is used: 90 days from its last use.",
+      "format": "date-time",
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "description": "personal, organization or machine",
+      "type": "string"
+     },
+     "lastUsedAt": {
+      "description": "to within an hour; unset while it was never used",
+      "format": "date-time",
+      "type": "string"
+     },
+     "name": {
+      "description": "what it is for, as its maker calls it; a machine's is the machine's",
+      "type": "string"
+     },
+     "person": {
+      "description": "the person who made it, or approved the machine: whom a personal one acts as",
+      "type": "string"
+     },
+     "role": {
+      "description": "viewer, editor or admin, at most: each cluster decides what the role may do there. Empty for a machine's",
+      "type": "string"
+     },
+     "secret": {
+      "description": "the key itself, in the answer that creates it only",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "cloud.v1.Binary": {
     "properties": {
      "checksum": {
@@ -185,6 +234,30 @@
     },
     "type": "object"
    },
+   "cloud.v1.FinishLoginResponse": {
+    "properties": {
+     "key": {
+      "$ref": "#/components/schemas/cloud.v1.OwnAccessKey",
+      "description": "once approved, with its secret"
+     },
+     "state": {
+      "description": "waiting, approved or refused",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.ListAccessKeysResponse": {
+    "properties": {
+     "keys": {
+      "items": {
+       "$ref": "#/components/schemas/cloud.v1.AccessKey"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
    "cloud.v1.ListBinariesResponse": {
     "properties": {
      "binaries": {
@@ -250,6 +323,33 @@
        "$ref": "#/components/schemas/cloud.v1.UsageDay"
       },
       "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.Login": {
+    "properties": {
+     "address": {
+      "description": "it was started from",
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "expiresAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "machine": {
+      "type": "string"
+     },
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "state": {
+      "description": "as in FinishLoginResponse",
+      "type": "string"
      }
     },
     "type": "object"
@@ -349,6 +449,17 @@
      "url": {
       "description": "where its people open the UI",
       "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "cloud.v1.OwnAccessKey": {
+    "properties": {
+     "key": {
+      "$ref": "#/components/schemas/cloud.v1.AccessKey"
+     },
+     "organization": {
+      "$ref": "#/components/schemas/cloud.v1.Organization"
      }
     },
     "type": "object"
@@ -522,6 +633,23 @@
     },
     "type": "object"
    },
+   "cloud.v1.StartedLogin": {
+    "properties": {
+     "code": {
+      "description": "for a person to type or see, such as BCDF-GHJK",
+      "type": "string"
+     },
+     "expiresAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "secret": {
+      "description": "the machine's own, to finish the login with",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "cloud.v1.UsageDay": {
     "properties": {
      "checkpoints": {
@@ -597,12 +725,210 @@
   }
  },
  "info": {
-  "description": "What Cedana Cloud keeps of an organization: its people, the clusters it enrolled, and their usage.\n\n**Organizations** is for the organization's people, with the token they are signed in to the UI with. The rest is what the clusters themselves call, with the credential they got when they enrolled.",
+  "description": "What Cedana Cloud keeps of an organization: its people, their access keys, the clusters it enrolled, and their usage.\n\n**Organizations** and **AccessKeys** are for the organization's people, with the token they are signed in to the UI with. **Logins** is how a machine gets an access key of its own (`cedana login`). The rest is what the clusters themselves call, with the credential they got when they enrolled.",
   "title": "Cedana Cloud API",
   "version": "v1"
  },
  "openapi": "3.1.0",
  "paths": {
+  "/v1/access-key": {
+   "delete": {
+    "operationId": "AccessKeys_DeleteOwnAccessKey",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Removes the access key that the call is made with, as `cedana logout` does",
+    "tags": [
+     "AccessKeys"
+    ]
+   },
+   "get": {
+    "operationId": "AccessKeys_GetOwnAccessKey",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.OwnAccessKey"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns the access key that the call is made with: whose it is, and what it may do",
+    "tags": [
+     "AccessKeys"
+    ]
+   }
+  },
+  "/v1/access-keys": {
+   "get": {
+    "operationId": "AccessKeys_ListAccessKeys",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.ListAccessKeysResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Lists the organization's access keys, the newest first: everyone's, so that any can be removed",
+    "tags": [
+     "AccessKeys"
+    ]
+   },
+   "post": {
+    "description": "Its secret is in the answer, this once.",
+    "operationId": "AccessKeys_CreateAccessKey",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "clusters": {
+          "description": "as in AccessKey",
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "days": {
+          "description": "until it stops working, 1 to 365; 90 when unset. Not for a machine's",
+          "format": "int32",
+          "type": "integer"
+         },
+         "kind": {
+          "description": "as in AccessKey",
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "role": {
+          "description": "as in AccessKey; editor when empty",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.AccessKey"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Creates an access key",
+    "tags": [
+     "AccessKeys"
+    ]
+   }
+  },
+  "/v1/access-keys/{id}": {
+   "delete": {
+    "description": "It is refused from then on, by the organization's gateway within a minute.",
+    "operationId": "AccessKeys_DeleteAccessKey",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A generic empty message that you can re-use to avoid defining duplicated empty messages in your APIs. A typical example is to use it as the request or the response type of an API method. For instance:\n\nservice Foo { rpc Bar(google.protobuf.Empty) returns (google.protobuf.Empty); }"
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Removes an access key",
+    "tags": [
+     "AccessKeys"
+    ]
+   }
+  },
   "/v1/clusters": {
    "get": {
     "description": "Removed ones only when asked for.",
@@ -891,6 +1217,198 @@
     "summary": "Makes a token to install one cluster with",
     "tags": [
      "Organizations"
+    ]
+   }
+  },
+  "/v1/logins": {
+   "post": {
+    "description": "Called without a token, by the machine.",
+    "operationId": "Logins_StartLogin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "machine": {
+          "description": "its name, which the person who approves is shown",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.StartedLogin"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Starts a login, which waits 10 minutes to be approved",
+    "tags": [
+     "Logins"
+    ]
+   }
+  },
+  "/v1/logins/{code}": {
+   "get": {
+    "operationId": "Logins_GetLogin",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "code",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.Login"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns the login that waits with a code: which machine it is",
+    "tags": [
+     "Logins"
+    ]
+   }
+  },
+  "/v1/logins/{code}:answer": {
+   "post": {
+    "operationId": "Logins_AnswerLogin",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "code",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "approve": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.Login"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Approves a login for the caller's organization, or refuses it for good",
+    "tags": [
+     "Logins"
+    ]
+   }
+  },
+  "/v1/logins:finish": {
+   "post": {
+    "description": "Called without a token, by the machine, every few seconds.",
+    "operationId": "Logins_FinishLogin",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "secret": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/cloud.v1.FinishLoginResponse"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Returns the machine's access key once the login is approved, this once; before that, the login as it is",
+    "tags": [
+     "Logins"
     ]
    }
   },
@@ -1701,15 +2219,23 @@
    "name": "Organizations"
   },
   {
+   "description": "Access keys: what a program or a machine shows, as its bearer token, in place of a person who signs in. People make and remove them; a key can do neither, except for itself.\n\nA personal key acts as the person who made it, and an organization's as itself, both at the organization's address, on the clusters and with the role they were given. A machine's installs the plugins the organization is entitled to and uses Cedana Storage (cedana://), and reaches no cluster.",
+   "name": "AccessKeys"
+  },
+  {
+   "description": "Logging a machine in (`cedana login`): it shows a code, a person of the organization approves the code in the UI, and the machine gets an access key of its own.",
+   "name": "Logins"
+  },
+  {
    "description": "What a cluster's spoke does.",
    "name": "Enrollment"
   },
   {
-   "description": "Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them from their spoke. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with the enrollment token.) The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch and build as query parameters; it answers the bytes or a redirect to them.",
+   "description": "Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them from their spoke. A machine in no cluster calls it with its access key. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with the enrollment token.) The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch and build as query parameters; it answers the bytes or a redirect to them.",
    "name": "Registry"
   },
   {
-   "description": "Files in Cedana's own storage (cedana://), an S3 bucket of Cedana's, kept per organization. Called with the cluster's credential; the spoke passes its nodes' calls on. The data itself goes straight between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.",
+   "description": "Files in Cedana's own storage (cedana://), an S3 bucket of Cedana's, kept per organization. Called with the cluster's credential, or a machine's access key; the spoke passes its nodes' calls on. The data itself goes straight between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.",
    "name": "Storage"
   },
   {
@@ -1721,7 +2247,9 @@
   {
    "name": "For people",
    "tags": [
-    "Organizations"
+    "Organizations",
+    "AccessKeys",
+    "Logins"
    ]
   },
   {
