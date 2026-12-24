@@ -109,6 +109,69 @@ service Organizations {
   }
 }
 
+// Access keys: what a program or a machine shows, as its bearer token, in place of a person who signs in.
+// People make and remove them; a key can do neither, except for itself.
+//
+// A personal key acts as the person who made it, and an organization's as itself, both at the
+// organization's address, on the clusters and with the role they were given. A machine's installs the
+// plugins the organization is entitled to and uses Cedana Storage (cedana://), and reaches no cluster.
+service AccessKeys {
+  // Lists the organization's access keys, the newest first: everyone's, so that any can be removed.
+  rpc ListAccessKeys(ListAccessKeysRequest) returns (ListAccessKeysResponse) {
+    option (google.api.http) = {get: "/v1/access-keys"};
+  }
+  // Creates an access key. Its secret is in the answer, this once.
+  rpc CreateAccessKey(CreateAccessKeyRequest) returns (AccessKey) {
+    option (google.api.http) = {
+      post: "/v1/access-keys"
+      body: "*"
+    };
+  }
+  // Removes an access key. It is refused from then on, by the organization's gateway within a minute.
+  rpc DeleteAccessKey(DeleteAccessKeyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/access-keys/{id}"};
+  }
+  // Returns the access key that the call is made with: whose it is, and what it may do.
+  rpc GetOwnAccessKey(GetOwnAccessKeyRequest) returns (OwnAccessKey) {
+    option (google.api.http) = {get: "/v1/access-key"};
+  }
+  // Removes the access key that the call is made with, as `cedana logout` does.
+  rpc DeleteOwnAccessKey(DeleteOwnAccessKeyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/access-key"};
+  }
+}
+
+// Logging a machine in (`cedana login`): it shows a code, a person of the organization approves the
+// code in the UI, and the machine gets an access key of its own.
+service Logins {
+  // Starts a login, which waits 10 minutes to be approved. Called without a token, by the machine.
+  rpc StartLogin(StartLoginRequest) returns (StartedLogin) {
+    option (google.api.http) = {
+      post: "/v1/logins"
+      body: "*"
+    };
+  }
+  // Returns the machine's access key once the login is approved, this once; before that, the login as it
+  // is. Called without a token, by the machine, every few seconds.
+  rpc FinishLogin(FinishLoginRequest) returns (FinishLoginResponse) {
+    option (google.api.http) = {
+      post: "/v1/logins:finish"
+      body: "*"
+    };
+  }
+  // Returns the login that waits with a code: which machine it is.
+  rpc GetLogin(GetLoginRequest) returns (Login) {
+    option (google.api.http) = {get: "/v1/logins/{code}"};
+  }
+  // Approves a login for the caller's organization, or refuses it for good.
+  rpc AnswerLogin(AnswerLoginRequest) returns (Login) {
+    option (google.api.http) = {
+      post: "/v1/logins/{code}:answer"
+      body: "*"
+    };
+  }
+}
+
 // What a cluster's spoke does.
 service Enrollment {
   // Trades an enrollment token for the cluster's credential. A token not used yet enrolls a new
@@ -139,7 +202,7 @@ service Enrollment {
 
 // Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential
 // and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them
-// from their spoke. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with
+// from their spoke. A machine in no cluster calls it with its access key. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with
 // the enrollment token.)
 // The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch
 // and build as query parameters; it answers the bytes or a redirect to them.
@@ -155,7 +218,7 @@ service Registry {
 }
 
 // Files in Cedana's own storage (cedana://), an S3 bucket of Cedana's, kept per organization. Called
-// with the cluster's credential; the spoke passes its nodes' calls on. The data itself goes straight
+// with the cluster's credential, or a machine's access key; the spoke passes its nodes' calls on. The data itself goes straight
 // between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.
 service Storage {
   // Returns a URL to GET a file from, good for a short while.
@@ -388,6 +451,84 @@ message DeleteClusterRequest {
 }
 
 message CreateEnrollmentTokenRequest {}
+
+message AccessKey {
+  string id = 1;
+  string name = 2; // what it is for, as its maker calls it; a machine's is the machine's
+  string kind = 3; // personal, organization or machine
+  string role = 4; // viewer, editor or admin, at most: each cluster decides what the role may do there. Empty for a machine's
+  repeated string clusters = 5; // the clusters it reaches, by id; empty for all. A machine's reaches none
+  string person = 6; // the person who made it, or approved the machine: whom a personal one acts as
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp last_used_at = 8; // to within an hour; unset while it was never used
+  // When it stops working. A machine's stays while it is used: 90 days from its last use.
+  google.protobuf.Timestamp expires_at = 9;
+  string secret = 10; // the key itself, in the answer that creates it only
+}
+
+message ListAccessKeysRequest {}
+
+message ListAccessKeysResponse {
+  repeated AccessKey keys = 1;
+}
+
+message CreateAccessKeyRequest {
+  string name = 1;
+  string kind = 2; // as in AccessKey
+  string role = 3; // as in AccessKey; editor when empty
+  repeated string clusters = 4; // as in AccessKey
+  int32 days = 5; // until it stops working, 1 to 365; 90 when unset. Not for a machine's
+}
+
+message DeleteAccessKeyRequest {
+  string id = 1;
+}
+
+message GetOwnAccessKeyRequest {}
+
+message DeleteOwnAccessKeyRequest {}
+
+message OwnAccessKey {
+  AccessKey key = 1;
+  Organization organization = 2;
+}
+
+message StartLoginRequest {
+  string machine = 1; // its name, which the person who approves is shown
+}
+
+message StartedLogin {
+  string code = 1; // for a person to type or see, such as BCDF-GHJK
+  string secret = 2; // the machine's own, to finish the login with
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message FinishLoginRequest {
+  string secret = 1;
+}
+
+message FinishLoginResponse {
+  string state = 1; // waiting, approved or refused
+  OwnAccessKey key = 2; // once approved, with its secret
+}
+
+message GetLoginRequest {
+  string code = 1;
+}
+
+message AnswerLoginRequest {
+  string code = 1;
+  bool approve = 2;
+}
+
+message Login {
+  string code = 1;
+  string machine = 2;
+  string address = 3; // it was started from
+  string state = 4; // as in FinishLoginResponse
+  google.protobuf.Timestamp started_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
 
 message ListMembersRequest {}
 

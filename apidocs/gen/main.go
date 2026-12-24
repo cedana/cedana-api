@@ -57,7 +57,7 @@ func main() {
 		description: "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\n" +
 			"A cluster's spoke serves it for that cluster, which it also answers for under the name `local`. " +
 			"An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\n" +
-			"Every call carries a bearer token. At a gateway it is the token of a signed-in person. At a spoke it is the cluster's own: " +
+			"Every call carries a bearer token. At a gateway it is an access key, which people create in the UI under Settings, or the token of a signed-in person. At a spoke it is the cluster's own: " +
 			"a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), " +
 			"or a session on a single machine (`cedana machine session`).\n\n" +
 			"```sh\ncurl \"$URL/v1/clusters/local/operations\" -H \"Authorization: Bearer $TOKEN\"\n```\n\n" +
@@ -71,11 +71,12 @@ func main() {
 	})
 	write("cloud.json", merged(out("cloud/v1/*.json")), page{
 		title: "Cedana Cloud API",
-		description: "What Cedana Cloud keeps of an organization: its people, the clusters it enrolled, and their usage.\n\n" +
-			"**Organizations** is for the organization's people, with the token they are signed in to the UI with. " +
+		description: "What Cedana Cloud keeps of an organization: its people, their access keys, the clusters it enrolled, and their usage.\n\n" +
+			"**Organizations** and **AccessKeys** are for the organization's people, with the token they are signed in to the UI with. " +
+			"**Logins** is how a machine gets an access key of its own (`cedana login`). " +
 			"The rest is what the clusters themselves call, with the credential they got when they enrolled.",
 		groups: [][]string{
-			{"For people", "Organizations"},
+			{"For people", "Organizations", "AccessKeys", "Logins"},
 			{"For clusters", "Enrollment", "Reporting", "Registry", "Storage"},
 		},
 		tags: map[string]string{"Reporting_ListUsage": "Organizations"},
