@@ -232,6 +232,9 @@ message GetReleaseRequest {
 message StartUpgradeRequest {
   string cluster = 1;
   string version = 2; // of one of ClusterRelease.newer
+  // Upgrade though checkpoints that the cluster can restore now will be too old for the release
+  // (ClusterRelease.checkpoints_after). Without it such an upgrade is refused.
+  bool lose_checkpoints = 3;
 }
 
 message CancelUpgradeRequest {
@@ -260,6 +263,9 @@ message ClusterRelease {
   int32 nodes = 12; // that Cedana is installed on
   int32 cluster_nodes = 13; // that the cluster has
   Upgrade upgrade = 14; // the one running, or the last one
+  RestorabilityCounts checkpoints = 15; // by the release the cluster runs
+  // By each of `newer` whose formats are known, by version.
+  map<string, RestorabilityCounts> checkpoints_after = 16;
 }
 
 // What installed Cedana in the cluster.
@@ -290,6 +296,7 @@ message Upgrade {
   int32 operations = 8; // running checkpoints and restores it waits for
   int32 nodes_ready = 9; // that run the new release and are healthy
   int32 nodes = 10; // that it waits for: those that were up when it started
+  int64 lost_checkpoints = 11; // that it made too old to restore
 }
 
 enum UpgradeState {
@@ -455,6 +462,7 @@ message ListCheckpointsRequest {
   CheckpointState state = 9;
   repeated string ids = 10; // only these
   optional bool gpu = 11; // only the checkpoints with GPU state, or without any
+  Restorability restorability = 12;
 }
 
 // Each without its source's spec, which GetCheckpoint has.
@@ -475,6 +483,7 @@ message SummarizeCheckpointsRequest {
   string policy = 6;
   CheckpointState state = 7;
   optional bool gpu = 8;
+  Restorability restorability = 9;
 }
 
 message CheckpointsSummary {
@@ -484,6 +493,7 @@ message CheckpointsSummary {
   google.protobuf.Timestamp newest = 4;
   repeated Tier tiers = 5; // where their data is, most of it first
   repeated WorkloadCheckpoints workloads = 6; // the 10 whose checkpoints take the most
+  RestorabilityCounts restorability = 7; // by the release the cluster runs
 
   message Tier {
     StorageTier tier = 1;

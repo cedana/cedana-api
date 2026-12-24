@@ -474,6 +474,14 @@
       "description": "By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.",
       "type": "object"
      },
+     "formats": {
+      "additionalProperties": {
+       "format": "int64",
+       "type": "integer"
+      },
+      "description": "The format of what it writes into checkpoints, by component: cedana, criu, gpu, streamer. It reads those of up to 4 before.",
+      "type": "object"
+     },
      "notes": {
       "description": "what is new in it, in Markdown",
       "type": "string"

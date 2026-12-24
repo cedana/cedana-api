@@ -15,6 +15,14 @@
       "description": "By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.",
       "type": "object"
      },
+     "formats": {
+      "additionalProperties": {
+       "format": "int64",
+       "type": "integer"
+      },
+      "description": "The format of what it writes into checkpoints, by component: cedana, criu, gpu, streamer. It reads those of up to 4 before.",
+      "type": "object"
+     },
      "notes": {
       "description": "what is new in it, in Markdown",
       "type": "string"
@@ -205,6 +213,10 @@
       "description": "the policy that had it written, as an operation names it; its retention applies",
       "type": "string"
      },
+     "restorability": {
+      "$ref": "#/components/schemas/propagator.v1.Restorability",
+      "description": "by the release of Cedana the cluster runs"
+     },
      "sizeBytes": {
       "format": "int64",
       "type": "string"
@@ -263,6 +275,10 @@
      "newest": {
       "format": "date-time",
       "type": "string"
+     },
+     "restorability": {
+      "$ref": "#/components/schemas/propagator.v1.RestorabilityCounts",
+      "description": "by the release the cluster runs"
      },
      "restored": {
       "description": "those a workload was restored from at least once, while the spoke keeps its operations",
@@ -399,6 +415,17 @@
    },
    "propagator.v1.ClusterRelease": {
     "properties": {
+     "checkpoints": {
+      "$ref": "#/components/schemas/propagator.v1.RestorabilityCounts",
+      "description": "by the release the cluster runs"
+     },
+     "checkpointsAfter": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/propagator.v1.RestorabilityCounts"
+      },
+      "description": "By each of `newer` whose formats are known, by version.",
+      "type": "object"
+     },
      "clusterNodes": {
       "description": "that the cluster has",
       "format": "int32",
@@ -1575,6 +1602,45 @@
     },
     "type": "object"
    },
+   "propagator.v1.Restorability": {
+    "description": "Whether a release of Cedana can still restore a checkpoint. Every release reads the last five formats of each part, and formats change now and then, not with every release. What else a restore depends on, such as a node's CPU, is in Compatibility.",
+    "enum": [
+     "RESTORABILITY_UNSPECIFIED",
+     "RESTORABILITY_RESTORABLE",
+     "RESTORABILITY_EXPIRING",
+     "RESTORABILITY_TOO_OLD",
+     "RESTORABILITY_TOO_NEW"
+    ],
+    "type": "string"
+   },
+   "propagator.v1.RestorabilityCounts": {
+    "description": "How many of a cluster's checkpoints a release can restore.",
+    "properties": {
+     "expiring": {
+      "format": "int64",
+      "type": "string"
+     },
+     "restorable": {
+      "description": "those that expire among them",
+      "format": "int64",
+      "type": "string"
+     },
+     "tooNew": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tooOld": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tooOldBytes": {
+      "description": "what those too old take in storage",
+      "format": "int64",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "propagator.v1.RestoreSource": {
     "description": "The checkpoint a new execution would start from now: the newest ready one of the name the workload's settings give. Whether a node can restore it is GetCompatibility's to say.",
     "properties": {
@@ -1856,6 +1922,11 @@
       "type": "string"
      },
      "from": {
+      "type": "string"
+     },
+     "lostCheckpoints": {
+      "description": "that it made too old to restore",
+      "format": "int64",
       "type": "string"
      },
      "message": {
@@ -4762,6 +4833,13 @@
       "schema": {
        "type": "boolean"
       }
+     },
+     {
+      "in": "query",
+      "name": "restorability",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.Restorability"
+      }
      }
     ],
     "responses": {
@@ -5057,6 +5135,13 @@
       "name": "gpu",
       "schema": {
        "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "restorability",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.Restorability"
       }
      }
     ],
@@ -8786,6 +8871,10 @@
       "application/json": {
        "schema": {
         "properties": {
+         "loseCheckpoints": {
+          "description": "Upgrade though checkpoints that the cluster can restore now will be too old for the release (ClusterRelease.checkpoints_after). Without it such an upgrade is refused.",
+          "type": "boolean"
+         },
          "version": {
           "description": "of one of ClusterRelease.newer",
           "type": "string"
