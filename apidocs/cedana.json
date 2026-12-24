@@ -20,7 +20,7 @@
        "format": "int64",
        "type": "integer"
       },
-      "description": "The format of what it writes into checkpoints, by component: cedana, criu, gpu, streamer. It reads those of up to 4 before.",
+      "description": "The format of what it writes into checkpoints, by component: cedana, criu, gpu. It reads those of up to 4 before.",
       "type": "object"
      },
      "notes": {

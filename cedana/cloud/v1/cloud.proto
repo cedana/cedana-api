@@ -460,7 +460,7 @@ message Release {
   google.protobuf.Timestamp published_at = 3; // set by Cedana Cloud
   string chart = 4; // the version of its Helm chart; empty for a release without one
   string notes = 5; // what is new in it, in Markdown
-  // The format of what it writes into checkpoints, by component: cedana, criu, gpu, streamer. It reads
+  // The format of what it writes into checkpoints, by component: cedana, criu, gpu. It reads
   // those of up to 4 before.
   map<string, uint32> formats = 6;
 }
