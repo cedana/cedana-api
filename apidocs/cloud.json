@@ -725,7 +725,7 @@
   }
  },
  "info": {
-  "description": "What Cedana Cloud keeps of an organization: its people, their access keys, the clusters it enrolled, and their usage.\n\n**Organizations** and **AccessKeys** are for the organization's people, with the token they are signed in to the UI with. **Logins** is how a machine gets an access key of its own (`cedana login`). The rest is what the clusters themselves call, with the credential they got when they enrolled.",
+  "description": "What Cedana Cloud keeps of an organization: its people, their access keys, the clusters it enrolled, and their usage.\n\n**Organizations** and **AccessKeys** are for the organization's people, with the token they are signed in to the UI with. **Logins** is how a machine gets an access key of its own (`cedana login`). The rest is what the clusters themselves call, with the credential they got when they enrolled, and a machine with its access key: Registry and Storage.",
   "title": "Cedana Cloud API",
   "version": "v1"
  },
@@ -846,6 +846,7 @@
           "type": "string"
          },
          "name": {
+          "description": "up to 64 letters, digits, spaces, dots, dashes and underscores",
           "type": "string"
          },
          "role": {
@@ -2231,7 +2232,7 @@
    "name": "Enrollment"
   },
   {
-   "description": "Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them from their spoke. A machine in no cluster calls it with its access key. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with the enrollment token.) The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch and build as query parameters; it answers the bytes or a redirect to them.",
+   "description": "Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them from their spoke. A machine in no cluster calls it with its access key. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with the enrollment token.) The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch and build as query parameters; it answers the bytes or a redirect to them. An install, whose cluster is not enrolled yet, gets the spoke and its UI there with the enrollment token.",
    "name": "Registry"
   },
   {

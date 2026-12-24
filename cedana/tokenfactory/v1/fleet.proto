@@ -38,7 +38,8 @@ service Fleet {
   rpc ListMints(ClusterRequest) returns (ListMintsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/mints"};
   }
-  // Lists the checkpoints and restores of models, newest first (168 hours when 0).
+  // Lists the checkpoints and restores of models, newest first. Those of the last 7 days when
+  // hours is 0 or over 2160 (90 days).
   rpc ListModelOperations(WindowRequest) returns (ListModelOperationsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/model-operations"};
   }

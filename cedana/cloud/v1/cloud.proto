@@ -202,10 +202,11 @@ service Enrollment {
 
 // Cedana's binaries and plugins, and its releases. A spoke calls it with its cluster's credential
 // and serves the routes for binaries inside its cluster, keeping what it passed, so nodes get them
-// from their spoke. A machine in no cluster calls it with its access key. (Images are not here: Kubernetes nodes pull them from Cedana Cloud's /v2/ with
-// the enrollment token.)
+// from their spoke. A machine in no cluster calls it with its access key. (Images are not here:
+// Kubernetes nodes pull them from Cedana Cloud's /v2/ with the enrollment token.)
 // The file itself is GET /v1/registry/binaries/{name}/file with the same version, release, arch
-// and build as query parameters; it answers the bytes or a redirect to them.
+// and build as query parameters; it answers the bytes or a redirect to them. An install, whose cluster
+// is not enrolled yet, gets the spoke and its UI there with the enrollment token.
 service Registry {
   // Lists the versions the registry has of each binary. A name it has nothing of is left out.
   rpc ListBinaries(ListBinariesRequest) returns (ListBinariesResponse) {
@@ -218,8 +219,9 @@ service Registry {
 }
 
 // Files in Cedana's own storage (cedana://), an S3 bucket of Cedana's, kept per organization. Called
-// with the cluster's credential, or a machine's access key; the spoke passes its nodes' calls on. The data itself goes straight
-// between the node and the bucket, at the signed URLs these calls answer, each good for 15 minutes.
+// with the cluster's credential, or a machine's access key; the spoke passes its nodes' calls on. The
+// data itself goes straight between the node and the bucket, at the signed URLs these calls answer, each
+// good for 15 minutes.
 service Storage {
   // Returns a URL to GET a file from, good for a short while.
   rpc CreateDownload(FileRequest) returns (FileURL) {
@@ -473,7 +475,7 @@ message ListAccessKeysResponse {
 }
 
 message CreateAccessKeyRequest {
-  string name = 1;
+  string name = 1; // up to 64 letters, digits, spaces, dots, dashes and underscores
   string kind = 2; // as in AccessKey
   string role = 3; // as in AccessKey; editor when empty
   repeated string clusters = 4; // as in AccessKey

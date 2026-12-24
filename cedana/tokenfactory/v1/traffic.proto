@@ -32,7 +32,8 @@ service Traffic {
   rpc ExportTraces(TraceQuery) returns (stream google.protobuf.Struct) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/traces:export"};
   }
-  // Counts the requests from each consumer, through each alias, to what served them.
+  // Counts the requests from each consumer, through each alias, to what served them. Over the last 7 days
+  // at most.
   rpc ListFlows(WindowRequest) returns (ListFlowsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/flows"};
   }

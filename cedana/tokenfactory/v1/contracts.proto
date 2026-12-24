@@ -44,7 +44,7 @@ service Contracts {
   rpc ListRoutes(ClusterRequest) returns (ListRoutesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/routes"};
   }
-  // Returns what each contract's requests actually did.
+  // Returns what each contract's requests actually did. Over the last 7 days at most.
   rpc ListContractStats(WindowRequest) returns (ListContractStatsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/contracts:stats"};
   }

@@ -11,7 +11,7 @@ message Checkpoint {
   string id = 1;
   string name = 2;
   string operation_id = 3; // the operation that wrote it
-  string parent_id = 4; // for a delta checkpoint
+  string parent_id = 4; // always empty: a delta's is the fact "parent" of its "gpu" part
   CheckpointSource source = 5;
   repeated TaskCheckpoint tasks = 6; // one per task; several for a multi-node workload
   CheckpointState state = 7;
@@ -36,7 +36,7 @@ enum CheckpointState {
 
 // Where the checkpoint came from, kept so it can be restored after the source is gone.
 message CheckpointSource {
-  string organization_id = 1;
+  string organization_id = 1; // always empty
   string cluster_id = 2;
   Workload workload = 3;
   string execution_id = 4;
@@ -75,7 +75,7 @@ enum StorageTier {
   STORAGE_TIER_OBJECT = 4; // such as cedana:// and s3://
 }
 
-// One component's part of a checkpoint ("cedana", "criu", "gpu", a plugin), or that component on
+// One component's part of a checkpoint ("cedana", "criu", "gpu" or "streamer"), or that component on
 // a node. A restore compares each part of the checkpoint with the same component on the node, before
 // it touches anything.
 message Part {

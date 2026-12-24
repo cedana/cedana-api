@@ -17,7 +17,8 @@ message Manifest {
   Deprecation Deprecated = 12; // unset for a dump in use
   // What the dump is made of, by the component that wrote each part: "cedana" (the dump itself and
   // the machine it was taken on), "criu" (the process images), "gpu" (GPU state, when the processes
-  // used one), and each plugin that wrote or stored it. A restore compares every part with the
+  // used one) and "streamer" (how a streamed dump is laid out). Cedana's own plugins are part of
+  // "cedana", whose fact "plugins" names those the dump needs. A restore compares every part with the
   // same component on its own machine before it touches anything.
   map<string, Part> Parts = 13;
   // The kind of storage that holds the dump, as its storage declares: "memory", "local_disk",

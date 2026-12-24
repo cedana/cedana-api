@@ -199,7 +199,7 @@
       "type": "string"
      },
      "parentId": {
-      "description": "for a delta checkpoint",
+      "description": "always empty: a delta's is the fact \"parent\" of its \"gpu\" part",
       "type": "string"
      },
      "parts": {
@@ -247,6 +247,7 @@
       "type": "string"
      },
      "organizationId": {
+      "description": "always empty",
       "type": "string"
      },
      "spec": {
@@ -631,6 +632,7 @@
     "type": "object"
    },
    "propagator.v1.FailureReason": {
+    "description": "Why an operation failed. Those it names no cause for are INTERNAL, with the cause in Operation.message. What the API refuses before there is an operation, such as an incompatible checkpoint or a workload with another operation running, is the call's own error, and has none of these.",
     "enum": [
      "FAILURE_REASON_UNSPECIFIED",
      "FAILURE_REASON_NOT_FOUND",
@@ -1513,7 +1515,7 @@
     "type": "object"
    },
    "propagator.v1.Part": {
-    "description": "One component's part of a checkpoint (\"cedana\", \"criu\", \"gpu\", a plugin), or that component on a node. A restore compares each part of the checkpoint with the same component on the node, before it touches anything.",
+    "description": "One component's part of a checkpoint (\"cedana\", \"criu\", \"gpu\" or \"streamer\"), or that component on a node. A restore compares each part of the checkpoint with the same component on the node, before it touches anything.",
     "properties": {
      "facts": {
       "additionalProperties": {
@@ -4594,7 +4596,7 @@
   }
  },
  "info": {
-  "description": "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\nA cluster's spoke serves it for that cluster, which it also answers for under the name `local`. An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\nEvery call carries a bearer token. At a gateway it is an access key, which people create in the UI under Settings, or the token of a signed-in person. At a spoke it is the cluster's own: a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), or a session on a single machine (`cedana machine session`).\n\n```sh\ncurl \"$URL/v1/clusters/local/operations\" -H \"Authorization: Bearer $TOKEN\"\n```\n\nThe spoke then checks what that user may do with the cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\nLists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
+  "description": "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\nA cluster's spoke serves it for that cluster, which it also answers for under the name `local`. An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\nEvery call carries a bearer token. At a gateway it is an access key, which people create in the UI under Settings, or the token of a signed-in person. At a spoke it is the cluster's own: a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), which works once, or a session on a single machine (`cedana machine session`).\n\n```sh\ncurl \"$URL/v1/clusters\" -H \"Authorization: Bearer $TOKEN\"\n```\n\nThe spoke then checks what that user may do with the cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\nLists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
   "title": "Cedana API",
   "version": "v1"
  },
@@ -4822,7 +4824,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -5448,6 +5450,7 @@
   },
   "/v1/clusters/{cluster}/contracts:stats": {
    "get": {
+    "description": "Over the last 7 days at most.",
     "operationId": "Contracts_ListContractStats",
     "parameters": [
      {
@@ -5566,6 +5569,7 @@
   },
   "/v1/clusters/{cluster}/flows": {
    "get": {
+    "description": "Over the last 7 days at most.",
     "operationId": "Traffic_ListFlows",
     "parameters": [
      {
@@ -6485,6 +6489,7 @@
   },
   "/v1/clusters/{cluster}/model-operations": {
    "get": {
+    "description": "Those of the last 7 days when hours is 0 or over 2160 (90 days).",
     "operationId": "Fleet_ListModelOperations",
     "parameters": [
      {
@@ -6534,7 +6539,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Lists the checkpoints and restores of models, newest first (168 hours when 0)",
+    "summary": "Lists the checkpoints and restores of models, newest first",
     "tags": [
      "Fleet"
     ]
@@ -7819,7 +7824,7 @@
   },
   "/v1/clusters/{cluster}/nodes": {
    "get": {
-    "description": "Needs \"list nodes\".",
+    "description": "On Kubernetes, those Cedana's helper is on; on SLURM, every compute node. Needs \"list nodes\".",
     "operationId": "Clusters_ListNodes",
     "parameters": [
      {
@@ -7832,7 +7837,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -7913,7 +7918,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Lists the nodes that run Cedana, by name",
+    "summary": "Lists the nodes, by name",
     "tags": [
      "Clusters"
     ]
@@ -8014,7 +8019,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -9860,7 +9865,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {

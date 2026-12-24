@@ -35,7 +35,8 @@ service Clusters {
   rpc GetCluster(GetClusterRequest) returns (Cluster) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}"};
   }
-  // Lists the nodes that run Cedana, by name. Needs "list nodes".
+  // Lists the nodes, by name. On Kubernetes, those Cedana's helper is on; on SLURM, every compute node.
+  // Needs "list nodes".
   rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes"};
   }
