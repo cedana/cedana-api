@@ -98,6 +98,7 @@ message StorageWork {
     CheckpointPaths delete = 3;
     CheckpointPaths check = 4; // whether this node can restore the checkpoint
     Deprecate deprecate = 5;
+    CheckpointPaths prune = 6; // delete the data, keeping each manifest, marked deleted
   }
 }
 

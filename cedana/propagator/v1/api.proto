@@ -74,8 +74,9 @@ service Checkpoints {
   rpc DeprecateCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
     option (google.api.http) = {post: "/v1/clusters/{cluster}/checkpoints/{id}:deprecate"};
   }
-  // Deletes a checkpoint and its data in storage. Needs "delete checkpoints".
-  rpc DeleteCheckpoint(GetCheckpointRequest) returns (google.protobuf.Empty) {
+  // Deletes a checkpoint and its data in storage, or with keep_record only its data. Needs "delete
+  // checkpoints".
+  rpc DeleteCheckpoint(DeleteCheckpointRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/checkpoints/{id}"};
   }
   // Says which nodes can restore a checkpoint. Each connected node answers, with why not. Needs "get
@@ -363,6 +364,13 @@ message ListCheckpointsResponse {
 message GetCheckpointRequest {
   string cluster = 1;
   string id = 2;
+}
+
+message DeleteCheckpointRequest {
+  string cluster = 1;
+  string id = 2;
+  // Delete the data but keep the manifest: the checkpoint stays listed, as deleted.
+  bool keep_record = 3;
 }
 
 message CheckpointRequest {

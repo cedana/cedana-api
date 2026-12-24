@@ -253,7 +253,8 @@
      "CHECKPOINT_STATE_WRITING",
      "CHECKPOINT_STATE_READY",
      "CHECKPOINT_STATE_FAILED",
-     "CHECKPOINT_STATE_DEPRECATED"
+     "CHECKPOINT_STATE_DEPRECATED",
+     "CHECKPOINT_STATE_DELETED"
     ],
     "type": "string"
    },
@@ -4398,6 +4399,14 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "description": "Delete the data but keep the manifest: the checkpoint stays listed, as deleted.",
+      "in": "query",
+      "name": "keepRecord",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -4422,7 +4431,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Deletes a checkpoint and its data in storage",
+    "summary": "Deletes a checkpoint and its data in storage, or with keep_record only its data",
     "tags": [
      "Checkpoints"
     ]

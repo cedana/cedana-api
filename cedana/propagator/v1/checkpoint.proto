@@ -32,6 +32,7 @@ enum CheckpointState {
   CHECKPOINT_STATE_READY = 2;
   CHECKPOINT_STATE_FAILED = 3; // partial data; never restored from
   CHECKPOINT_STATE_DEPRECATED = 4; // kept, and restored by id, but declarative restore skips it
+  CHECKPOINT_STATE_DELETED = 5; // its data is gone and only its manifest is kept, as its record; never restored from
 }
 
 // Where the checkpoint came from, kept so it can be restored after the source is gone.
