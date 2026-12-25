@@ -64,6 +64,13 @@ message Work {
   }
   uint64 ack = 5; // alone: the spoke has the node's report with this NodeMessage.seq
   reserved 6;
+  About about = 7; // alone, first on each stream
+}
+
+// What a node keeps of its cluster, to go on by itself while it can't reach the spoke.
+message About {
+  string cluster_id = 1;
+  string checkpoint_dir = 2; // where checkpoints go unless something says otherwise
 }
 
 message CheckpointWork {
