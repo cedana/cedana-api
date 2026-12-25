@@ -80,6 +80,7 @@ message CheckpointWork {
   string checkpoint_dir = 4; // empty for the node's own
   map<string, string> options = 5;
   bytes spec = 6; // the scheduler's own description of the execution, kept in the manifest to restore from
+  map<string, string> labels = 7; // kept in the manifest
 }
 
 // Something to do in checkpoint storage, which the spoke reaches only through a node. Answered with
@@ -91,6 +92,7 @@ message StorageWork {
     CheckpointPaths delete = 3;
     CheckpointPaths check = 4; // whether this node can restore the checkpoint
     Deprecate deprecate = 5;
+    CheckpointPaths prune = 6; // delete the data, keeping each manifest, marked deleted
   }
 }
 

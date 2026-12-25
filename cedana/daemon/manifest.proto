@@ -24,6 +24,8 @@ message Manifest {
   // The kind of storage that holds the dump, as its storage declares: "memory", "local_disk",
   // "nfs" or "object". Memory and local disk are on the machine that wrote it alone.
   string StorageTier = 14;
+  // Set when the dump's data was deleted and only this manifest is kept, as its record (unix seconds).
+  int64 DeletedAt = 15;
 }
 
 // One component's part of a dump, or that component on a machine.

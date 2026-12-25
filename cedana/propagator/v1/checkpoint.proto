@@ -23,6 +23,7 @@ message Checkpoint {
   map<string, Part> parts = 15; // what it is made of, by component, from its manifests
   Deprecation deprecation = 14; // set when state is deprecated
   Restorability restorability = 16; // by the release of Cedana the cluster runs
+  map<string, string> labels = 17; // as the checkpoint was asked for with
 }
 
 enum CheckpointState {
@@ -31,6 +32,7 @@ enum CheckpointState {
   CHECKPOINT_STATE_READY = 2;
   CHECKPOINT_STATE_FAILED = 3; // partial data; never restored from
   CHECKPOINT_STATE_DEPRECATED = 4; // kept, and restored by id, but declarative restore skips it
+  CHECKPOINT_STATE_DELETED = 5; // its data is gone and only its manifest is kept, as its record; never restored from
 }
 
 // Where the checkpoint came from, kept so it can be restored after the source is gone.

@@ -71,7 +71,7 @@ message Lineage {
 }
 
 message LineageCheckpoint {
-  string request_id = 1; // Token Factory's id for the checkpoint it requested
+  string id = 1; // the spoke's checkpoint
   string name = 2;
   string pod = 3; // namespace/name it was taken from
   string node = 4;
@@ -88,10 +88,12 @@ message Fork {
   string pod = 1; // namespace/name
   string node = 2;
   string checkpoint = 3;
-  string request_id = 4; // the request_id of the checkpoint it restored; empty if none was ready
+  string checkpoint_id = 4; // the one it restored; empty if it started fresh
   map<string, string> labels = 5;
   google.protobuf.Timestamp at = 6;
   bool running = 7;
+  double start_seconds = 8; // from the pod's creation to its container starting: the restore, scheduling included
+  string error = 9; // why its pod failed, if it did
 }
 
 // Numbers a run's own loop reports, for a step or, with pod, one branch.
@@ -100,6 +102,9 @@ message RunMetric {
   string pod = 2; // namespace/name
   map<string, double> metrics = 3;
   google.protobuf.Timestamp at = 4;
+  // With pod: the id of the checkpoint its branch started from. A pod that carries on past a
+  // checkpoint reports once per branch.
+  string checkpoint = 5;
 }
 
 message RunWeights {
@@ -127,6 +132,7 @@ message ReportRunMetricsRequest {
   map<string, double> metrics = 6; // 1 to 64
   // Merged into the run's labels: cedana.ai/ keys.
   map<string, string> labels = 7;
+  string checkpoint = 8; // with pod: the id of the checkpoint its branch started from
 }
 
 message ReportRunWeightsRequest {

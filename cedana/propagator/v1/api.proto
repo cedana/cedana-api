@@ -91,8 +91,9 @@ service Checkpoints {
   rpc DeprecateCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
     option (google.api.http) = {post: "/v1/clusters/{cluster}/checkpoints/{id}:deprecate"};
   }
-  // Deletes a checkpoint and its data in storage. Needs "delete checkpoints".
-  rpc DeleteCheckpoint(GetCheckpointRequest) returns (google.protobuf.Empty) {
+  // Deletes a checkpoint and its data in storage, or with keep_record only its data. Needs "delete
+  // checkpoints".
+  rpc DeleteCheckpoint(DeleteCheckpointRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/clusters/{cluster}/checkpoints/{id}"};
   }
   // Says which nodes can restore a checkpoint. Each connected node answers, with why not. Needs "get
@@ -466,6 +467,7 @@ message ListCheckpointsRequest {
   repeated string ids = 10; // only these
   optional bool gpu = 11; // only the checkpoints with GPU state, or without any
   Restorability restorability = 12;
+  map<string, string> labels = 13; // only those with all of these labels
 }
 
 // Each without its source's spec, which GetCheckpoint has.
@@ -518,6 +520,13 @@ message GetCheckpointRequest {
   string id = 2;
 }
 
+message DeleteCheckpointRequest {
+  string cluster = 1;
+  string id = 2;
+  // Delete the data but keep the manifest: the checkpoint stays listed, as deleted.
+  bool keep_record = 3;
+}
+
 message CheckpointRequest {
   string cluster = 1;
   // The workload, by id or by namespace and name. The spoke resolves it against the live cluster.
@@ -529,6 +538,8 @@ message CheckpointRequest {
   string checkpoint_name = 6; // empty for the workload's own, if its settings name one
   string checkpoint_dir = 7; // empty for the workload's or the cluster's own
   map<string, string> options = 8; // CRIU options, by name
+  // Kept with the checkpoint, to find it by: at most 32, keys and values of at most 63 characters.
+  map<string, string> labels = 9;
 }
 
 message RestoreRequest {

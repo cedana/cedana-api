@@ -191,6 +191,13 @@
      "id": {
       "type": "string"
      },
+     "labels": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "as the checkpoint was asked for with",
+      "type": "object"
+     },
      "name": {
       "type": "string"
      },
@@ -259,7 +266,8 @@
      "CHECKPOINT_STATE_WRITING",
      "CHECKPOINT_STATE_READY",
      "CHECKPOINT_STATE_FAILED",
-     "CHECKPOINT_STATE_DEPRECATED"
+     "CHECKPOINT_STATE_DEPRECATED",
+     "CHECKPOINT_STATE_DELETED"
     ],
     "type": "string"
    },
@@ -2558,6 +2566,14 @@
      "checkpoint": {
       "type": "string"
      },
+     "checkpointId": {
+      "description": "the one it restored; empty if it started fresh",
+      "type": "string"
+     },
+     "error": {
+      "description": "why its pod failed, if it did",
+      "type": "string"
+     },
      "labels": {
       "additionalProperties": {
        "type": "string"
@@ -2571,12 +2587,13 @@
       "description": "namespace/name",
       "type": "string"
      },
-     "requestId": {
-      "description": "the request_id of the checkpoint it restored; empty if none was ready",
-      "type": "string"
-     },
      "running": {
       "type": "boolean"
+     },
+     "startSeconds": {
+      "description": "from the pod's creation to its container starting: the restore, scheduling included",
+      "format": "double",
+      "type": "number"
      }
     },
     "type": "object"
@@ -2901,6 +2918,10 @@
      "error": {
       "type": "string"
      },
+     "id": {
+      "description": "the spoke's checkpoint",
+      "type": "string"
+     },
      "labels": {
       "additionalProperties": {
        "type": "string"
@@ -2915,10 +2936,6 @@
      },
      "pod": {
       "description": "namespace/name it was taken from",
-      "type": "string"
-     },
-     "requestId": {
-      "description": "Token Factory's id for the checkpoint it requested",
       "type": "string"
      },
      "sizeGb": {
@@ -3933,6 +3950,10 @@
       "format": "date-time",
       "type": "string"
      },
+     "checkpoint": {
+      "description": "With pod: the id of the checkpoint its branch started from. A pod that carries on past a checkpoint reports once per branch.",
+      "type": "string"
+     },
      "metrics": {
       "additionalProperties": {
        "format": "double",
@@ -4874,6 +4895,14 @@
       "schema": {
        "$ref": "#/components/schemas/propagator.v1.Restorability"
       }
+     },
+     {
+      "description": "only those with all of these labels",
+      "in": "query",
+      "name": "labels[string]",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -4925,6 +4954,14 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "description": "Delete the data but keep the manifest: the checkpoint stays listed, as deleted.",
+      "in": "query",
+      "name": "keepRecord",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -4949,7 +4986,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Deletes a checkpoint and its data in storage",
+    "summary": "Deletes a checkpoint and its data in storage, or with keep_record only its data",
     "tags": [
      "Checkpoints"
     ]
@@ -7667,6 +7704,10 @@
       "application/json": {
        "schema": {
         "properties": {
+         "checkpoint": {
+          "description": "with pod: the id of the checkpoint its branch started from",
+          "type": "string"
+         },
          "labels": {
           "additionalProperties": {
            "type": "string"
@@ -8300,6 +8341,13 @@
          "executionId": {
           "description": "Refuse unless this is still the workload's running execution.",
           "type": "string"
+         },
+         "labels": {
+          "additionalProperties": {
+           "type": "string"
+          },
+          "description": "Kept with the checkpoint, to find it by: at most 32, keys and values of at most 63 characters.",
+          "type": "object"
          },
          "name": {
           "type": "string"
