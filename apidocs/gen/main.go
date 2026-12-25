@@ -153,6 +153,9 @@ func write(name string, doc object, p page) {
 			if more, ok := op["description"].(string); ok {
 				text += "\n\n" + more
 			}
+			if strings.Contains(text, "Called without a token") {
+				op["security"] = []object{}
+			}
 			title, rest, _ := strings.Cut(text, ". ")
 			op["summary"] = strings.TrimSuffix(title, ".")
 			delete(op, "description")
