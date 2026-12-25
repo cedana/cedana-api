@@ -6,6 +6,8 @@ import "daemon/manifest.proto";
 
 message HealthCheckReq {
   bool Full = 1; // Health check installed plugins too.
+  // A checkpoint directory to check too: that this machine can write, read back and delete a file there.
+  string Storage = 2;
 }
 
 message HealthCheckResp {
