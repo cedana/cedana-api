@@ -1187,6 +1187,14 @@
      "total": {
       "format": "int32",
       "type": "integer"
+     },
+     "warnings": {
+      "additionalProperties": {
+       "format": "int32",
+       "type": "integer"
+      },
+      "description": "nodes whose health check warns, by the part it warns of",
+      "type": "object"
      }
     },
     "type": "object"
@@ -7879,6 +7887,14 @@
       "name": "gpu",
       "schema": {
        "type": "boolean"
+      }
+     },
+     {
+      "description": "only the nodes whose health check warns of this part, such as \"storage\"",
+      "in": "query",
+      "name": "warning",
+      "schema": {
+       "type": "string"
       }
      }
     ],
