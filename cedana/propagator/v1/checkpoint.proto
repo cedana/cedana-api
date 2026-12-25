@@ -11,7 +11,6 @@ message Checkpoint {
   string id = 1;
   string name = 2;
   string operation_id = 3; // the operation that wrote it
-  string parent_id = 4; // always empty: a delta's is the fact "parent" of its "gpu" part
   CheckpointSource source = 5;
   repeated TaskCheckpoint tasks = 6; // one per task; several for a multi-node workload
   CheckpointState state = 7;
@@ -36,7 +35,6 @@ enum CheckpointState {
 
 // Where the checkpoint came from, kept so it can be restored after the source is gone.
 message CheckpointSource {
-  string organization_id = 1; // always empty
   string cluster_id = 2;
   Workload workload = 3;
   string execution_id = 4;

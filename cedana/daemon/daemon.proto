@@ -108,11 +108,8 @@ message DumpReq {
   int32 Streams = 5; // number of parallel streams for dumping, 0 for no streaming
   string Type = 6; // type of the dump, e.g., runc, containerd, kata
   criu.criu_opts Criu = 7; // CRIU overrides for the dump
-  string GPUFreezeType = 8; // not used
   DumpAction Action = 9; // action to perform: dump, freeze only, unfreeze only
   bool Async = 10; // whether to perform the dump asynchronously
-  string AsyncDir = 11; // not used
-  optional bool GPUDelta = 12; // not used: the configuration's gpu.delta_enabled decides
   VerifyMode Verify = 13; // record digests of dumped state for verification on restore
   map<string, string> Labels = 14; // the caller's own description of what is dumped, kept in the manifest as is
 }

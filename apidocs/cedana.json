@@ -198,10 +198,6 @@
       "description": "the operation that wrote it",
       "type": "string"
      },
-     "parentId": {
-      "description": "always empty: a delta's is the fact \"parent\" of its \"gpu\" part",
-      "type": "string"
-     },
      "parts": {
       "additionalProperties": {
        "$ref": "#/components/schemas/propagator.v1.Part"
@@ -244,10 +240,6 @@
       "type": "string"
      },
      "executionId": {
-      "type": "string"
-     },
-     "organizationId": {
-      "description": "always empty",
       "type": "string"
      },
      "spec": {
@@ -637,13 +629,7 @@
      "FAILURE_REASON_UNSPECIFIED",
      "FAILURE_REASON_NOT_FOUND",
      "FAILURE_REASON_ID_MISMATCH",
-     "FAILURE_REASON_TERMINATING",
      "FAILURE_REASON_NOT_CHECKPOINTABLE",
-     "FAILURE_REASON_IN_PROGRESS",
-     "FAILURE_REASON_INCOMPATIBLE",
-     "FAILURE_REASON_STORAGE",
-     "FAILURE_REASON_NODE_LOCAL",
-     "FAILURE_REASON_NOT_ENTITLED",
      "FAILURE_REASON_INTERNAL",
      "FAILURE_REASON_STARTED_FRESH"
     ],
