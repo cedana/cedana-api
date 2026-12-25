@@ -352,6 +352,7 @@ message ListNodesRequest {
   repeated string names = 6; // only these
   NodeState state = 7;
   optional bool gpu = 8; // only the nodes with a GPU, or without one
+  string warning = 9; // only the nodes whose health check warns of this part, such as "storage"
 }
 
 // Nodes by name, a page at a time.
@@ -374,6 +375,7 @@ message NodesSummary {
   int64 memory_bytes = 5;
   int32 gpus = 6;
   int64 gpu_memory_bytes = 7;
+  map<string, int32> warnings = 8; // nodes whose health check warns, by the part it warns of
 
   message StateCount {
     NodeState state = 1;

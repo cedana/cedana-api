@@ -78,13 +78,7 @@ enum FailureReason {
   FAILURE_REASON_UNSPECIFIED = 0;
   FAILURE_REASON_NOT_FOUND = 1; // no such workload or execution in the cluster
   FAILURE_REASON_ID_MISMATCH = 2; // the name now belongs to a different execution
-  FAILURE_REASON_TERMINATING = 3;
   FAILURE_REASON_NOT_CHECKPOINTABLE = 4;
-  FAILURE_REASON_IN_PROGRESS = 5; // another operation on the same execution is running
-  FAILURE_REASON_INCOMPATIBLE = 6; // the checkpoint's writer versions cannot be restored here
-  FAILURE_REASON_STORAGE = 7;
-  FAILURE_REASON_NODE_LOCAL = 8; // the checkpoint is on another node's disk
-  FAILURE_REASON_NOT_ENTITLED = 9;
   FAILURE_REASON_INTERNAL = 10;
   // The restore failed and the node's runtime started the container fresh instead (its
   // cold-start fallback): the workload runs, without its checkpointed state.

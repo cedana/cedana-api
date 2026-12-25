@@ -1263,6 +1263,7 @@
       "description": "An unexpected error response."
      }
     },
+    "security": [],
     "summary": "Starts a login, which waits 10 minutes to be approved",
     "tags": [
      "Logins"
@@ -1407,6 +1408,7 @@
       "description": "An unexpected error response."
      }
     },
+    "security": [],
     "summary": "Returns the machine's access key once the login is approved, this once; before that, the login as it is",
     "tags": [
      "Logins"
