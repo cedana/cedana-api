@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Cedana's own logs and traces, as the nodes sent them to their spoke. They are kept only in the
+// cluster: the spoke keeps them for 30 days, or less when its size cap is reached, and sends them
+// nowhere. Whoever may list logs reads them, through the gateway too.
+
+// OpenTelemetry's severity numbers, each the lowest of its range: a record's severity is the range
+// its number falls in.
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_TRACE = 1;
+  SEVERITY_DEBUG = 5;
+  SEVERITY_INFO = 9;
+  SEVERITY_WARN = 13;
+  SEVERITY_ERROR = 17;
+  SEVERITY_FATAL = 21;
+}
+
+message LogRecord {
+  google.protobuf.Timestamp time = 1;
+  string node = 2;
+  string service = 3; // which Cedana binary or plugin logged it
+  Severity severity = 4;
+  string body = 5;
+  map<string, string> attributes = 6; // the record's own fields, as text
+  string operation_id = 7; // empty when it was not logged for an operation
+  string trace_id = 8; // hex, when it was logged in a span
+  string span_id = 9;
+  string id = 10; // unique in the cluster, and a place to read on from (ListLogs's page_token)
+}
+
+enum SpanStatus {
+  SPAN_STATUS_UNSET = 0;
+  SPAN_STATUS_OK = 1;
+  SPAN_STATUS_ERROR = 2;
+}
+
+message Span {
+  string trace_id = 1; // hex
+  string span_id = 2;
+  string parent_span_id = 3; // empty for a trace's root
+  string name = 4;
+  google.protobuf.Timestamp start = 5;
+  google.protobuf.Timestamp end = 6;
+  SpanStatus status = 7;
+  string status_message = 8; // why it failed
+  map<string, string> attributes = 9;
+  string node = 10;
+  string service = 11;
+}

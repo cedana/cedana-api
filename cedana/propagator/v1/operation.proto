@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// One checkpoint or restore, of a whole workload execution. Its id ties together the stages, the
+// checkpoint manifest, logs and traces. Every operation ends: succeeded, failed, cancelled, timed
+// out or unconfirmed.
+message Operation {
+  string id = 1;
+  OperationKind kind = 2;
+  string cluster_id = 3;
+  string workload_id = 4;
+  string execution_id = 5;
+  string checkpoint_id = 6; // written by a checkpoint; read by a restore
+  Trigger trigger = 7;
+  string policy = 8; // when a policy triggered it
+  string actor = 9; // who asked, as the cluster authenticated them
+  OperationState state = 10;
+  FailureReason failure_reason = 11;
+  string message = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp finished_at = 14;
+  repeated Stage stages = 15;
+  string namespace = 16; // the workload's
+  repeated StorageMetric storage_metrics = 17; // what storage reported of each task's checkpoint
+  string owner = 18; // the workload's owner, where the scheduler has one (SLURM, a single machine)
+  string workload_name = 19; // the workload's, as it was when the operation started
+  string node = 20; // where its execution runs; empty until a restored one is placed
+  bool gpu = 21; // its execution holds a GPU
+  // A restore: how long the workload had run when its checkpoint was taken, the runs it was itself
+  // restored from included, as far as they are known. The work it did not have to do again.
+  google.protobuf.Duration resumed = 22;
+}
+
+// One measure of storing a task's checkpoint. Every storage reports the common ones,
+// "bytes_written" and "upload_seconds"; a storage plugin's own are prefixed with its name, such as
+// "csx.mem_cache_hit_ratio".
+message StorageMetric {
+  string name = 1;
+  string task_id = 2;
+  double value = 3;
+}
+
+enum OperationKind {
+  OPERATION_KIND_UNSPECIFIED = 0;
+  OPERATION_KIND_CHECKPOINT = 1;
+  OPERATION_KIND_RESTORE = 2;
+}
+
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  OPERATION_STATE_RUNNING = 1;
+  OPERATION_STATE_SUCCEEDED = 2;
+  OPERATION_STATE_FAILED = 3;
+  OPERATION_STATE_CANCELLED = 4;
+  OPERATION_STATE_TIMED_OUT = 5;
+  // The workload ran, but its runtime did not confirm whether it was restored or started fresh.
+  OPERATION_STATE_UNCONFIRMED = 6;
+}
+
+enum Trigger {
+  TRIGGER_UNSPECIFIED = 0;
+  TRIGGER_MANUAL = 1;
+  TRIGGER_INTERVAL = 2;
+  TRIGGER_PREEMPTION = 3;
+  TRIGGER_MAINTENANCE = 4;
+  TRIGGER_DECLARATIVE = 5; // a new execution carrying a checkpoint name
+  TRIGGER_TOKEN_FACTORY = 6; // Token Factory, minting the checkpoint a model wakes from
+}
+
+// Why an operation failed. Those it names no cause for are INTERNAL, with the cause in Operation.message.
+// What the API refuses before there is an operation, such as an incompatible checkpoint or a workload with
+// another operation running, is the call's own error, and has none of these.
+enum FailureReason {
+  FAILURE_REASON_UNSPECIFIED = 0;
+  FAILURE_REASON_NOT_FOUND = 1; // no such workload or execution in the cluster
+  FAILURE_REASON_ID_MISMATCH = 2; // the name now belongs to a different execution
+  FAILURE_REASON_NOT_CHECKPOINTABLE = 4;
+  FAILURE_REASON_INTERNAL = 10;
+  // The restore failed and the node's runtime started the container fresh instead (its
+  // cold-start fallback): the workload runs, without its checkpointed state.
+  FAILURE_REASON_STARTED_FRESH = 11;
+}
+
+message Stage {
+  string name = 1; // e.g. "freeze", "dump", "gpu", "upload"
+  string task_id = 2; // empty for a stage of the whole operation
+  google.protobuf.Timestamp started_at = 3;
+  google.protobuf.Duration duration = 4;
+  int64 bytes = 5;
+  string error = 6;
+}

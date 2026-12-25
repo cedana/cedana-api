@@ -20,7 +20,7 @@ message ListPathResp {
 // entries are the archive's members.
 message PathEntry {
   string Name = 1;
-  int64 Size = 2;    // bytes
+  int64 Size = 2; // bytes
   int64 ModTime = 3; // Unix ms
   bool IsDir = 4;
 }

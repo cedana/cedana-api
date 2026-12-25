@@ -23,3 +23,21 @@ jobs:
           lint: true
           format: false
           breaking: false # TODO: Set to true once API stabilizes
+
+  apidocs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+      - name: Test, and check the pages are made from the protos as they are now
+        working-directory: apidocs
+        run: |
+          go test ./...
+          go generate ./...
+          git diff --exit-code

@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/struct.proto";
+import "tokenfactory/v1/common.proto";
+import "tokenfactory/v1/models.proto";
+
+// Consumers: the applications and agents calling through Switchyard, and their API keys. Reads
+// need list on models.cedana.ai; changes need the verb they make on consumers (and consumers/keys)
+// in the namespace.
+service Consumers {
+  // Lists the consumers: who calls the models, what each may reach, and within what limits.
+  rpc ListConsumers(ClusterRequest) returns (ListConsumersResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/consumers"};
+  }
+  // Creates a consumer, or updates it at the version the editor started from.
+  rpc PutConsumer(PutConsumerRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      put: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}"
+      body: "*"
+    };
+  }
+  // Deletes a consumer. Its keys are revoked with it.
+  rpc DeleteConsumer(ObjectRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}"};
+  }
+  // Issues an API key for a consumer. The key is returned this once.
+  rpc IssueKey(ObjectRequest) returns (IssuedKey) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}/keys"};
+  }
+  // Revokes an API key.
+  rpc RevokeKey(RevokeKeyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/namespaces/{namespace}/consumers/{name}/keys/{id}"};
+  }
+  // Lists the API keys, as Switchyard sees them. Never the secret.
+  rpc ListKeys(ClusterRequest) returns (ListKeysResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/keys"};
+  }
+  // Lists the outside providers requests may be routed to.
+  rpc ListProviders(ClusterRequest) returns (ListProvidersResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/providers"};
+  }
+}
+
+message ListConsumersResponse {
+  repeated Consumer consumers = 1;
+}
+
+message Consumer {
+  string namespace = 1;
+  string name = 2;
+  // The Consumer's spec, as its resource has it.
+  google.protobuf.Struct spec = 3;
+  string resource_version = 4;
+  repeated string keys = 5; // ids, never the keys
+}
+
+message PutConsumerRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+  google.protobuf.Struct spec = 4;
+  // Empty to create; else the version the editor started from.
+  string resource_version = 5;
+}
+
+message IssuedKey {
+  string id = 1;
+  string key = 2;
+}
+
+message RevokeKeyRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string name = 3;
+  string id = 4;
+}
+
+message ListKeysResponse {
+  repeated Key keys = 1;
+}
+
+message Key {
+  string id = 1;
+  repeated string models = 2; // empty: all
+}
+
+message ListProvidersResponse {
+  repeated Provider providers = 1;
+}

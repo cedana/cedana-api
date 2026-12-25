@@ -1,0 +1,265 @@
+syntax = "proto3";
+
+package tokenfactory.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "tokenfactory/v1/common.proto";
+
+// The requests Switchyard served: decisions, usage, metrics and the calls it captured. Every
+// method needs list on models.cedana.ai; reading a captured call's content also needs get on
+// traces.cedana.ai in its namespace, and is audited.
+service Traffic {
+  // Lists the requests, newest first, and how each was routed. No prompts or responses.
+  rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/requests"};
+  }
+  // Lists the captured calls, newest first.
+  rpc ListTraces(TraceQuery) returns (ListTracesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/traces"};
+  }
+  // Returns one captured call in full.
+  rpc GetTrace(GetTraceRequest) returns (google.protobuf.Struct) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/traces/{id}"};
+  }
+  // Lists a session's calls in full, oldest first: those in namespaces the caller may read.
+  rpc ListSessionTraces(ListSessionTracesRequest) returns (ListSessionTracesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/sessions/{id}/traces"};
+  }
+  // Exports the matching calls in full, oldest first: those in namespaces the caller may read.
+  rpc ExportTraces(TraceQuery) returns (stream google.protobuf.Struct) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/traces:export"};
+  }
+  // Counts the requests from each consumer, through each alias, to what served them. Over the last 7 days
+  // at most.
+  rpc ListFlows(WindowRequest) returns (ListFlowsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/flows"};
+  }
+  // Lists the requests waiting in Switchyard's queues now, and the last hour's waits.
+  rpc ListQueues(ClusterRequest) returns (ListQueuesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/queues"};
+  }
+  // Returns what each consumer used and cost. A model's GPU time is split among the consumers it served by
+  // their share of its tokens, at the GPU-hour price.
+  rpc GetShowback(WindowRequest) returns (GetShowbackResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/showback"};
+  }
+  // Returns the tokens used, per key, model and path.
+  rpc GetTokenUsage(WindowRequest) returns (GetTokenUsageResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/token-usage"};
+  }
+  // Returns one point per minute with traffic, for one model or the fleet.
+  rpc GetMetrics(WindowRequest) returns (GetMetricsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/metrics"};
+  }
+  // Returns the same counts per model and minute.
+  rpc GetModelMetrics(WindowRequest) returns (GetModelMetricsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/metrics:models"};
+  }
+  // Returns engine and GPU gauges per model and minute.
+  rpc GetEngineMetrics(WindowRequest) returns (GetEngineMetricsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/metrics:engine"};
+  }
+}
+
+message ListRequestsRequest {
+  string cluster = 1;
+  string consumer = 2; // namespace/name
+  string path = 3;
+  string id = 4;
+  int32 limit = 5; // 200 when 0, at most 1000
+}
+
+message ListRequestsResponse {
+  repeated Request requests = 1;
+}
+
+// path: warm, wake, provider, fallback, degraded, failover or rejected.
+message Request {
+  google.protobuf.Timestamp at = 1;
+  string id = 2;
+  string logical_model = 3;
+  string model = 4; // what served it: namespace/name or provider:<name>/<model>; empty when rejected
+  string key_id = 5;
+  string consumer = 6;
+  string contract = 7;
+  string path = 8;
+  int32 status_code = 9;
+  string reason_code = 10;
+  double prompt_tokens = 11;
+  double cached_prompt_tokens = 12;
+  double cache_write_tokens = 13;
+  double completion_tokens = 14;
+  double latency_ms = 15;
+  double ttft_ms = 16; // 0 unless streamed
+  double tpot_ms = 17;
+  double queue_ms = 18;
+  double cost_usd = 19;
+  string reason = 20;
+  repeated Dropped dropped = 21;
+  bool captured = 22; // GetTrace has its call
+}
+
+message Dropped {
+  string target = 1;
+  string reason = 2;
+}
+
+// Selects captured calls over the last hours (24 when 0); cursor is a page's next.
+message TraceQuery {
+  string cluster = 1;
+  string consumer = 2;
+  string namespace = 3;
+  string session = 4;
+  string alias = 5;
+  string target = 6;
+  bool failed = 7;
+  int32 hours = 8;
+  string cursor = 9;
+}
+
+message ListTracesResponse {
+  repeated Trace traces = 1;
+  string next = 2; // empty on the last page
+}
+
+message Trace {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  string session_id = 3;
+  string namespace = 4;
+  string consumer = 5;
+  string alias = 6;
+  string target = 7;
+  string path = 8;
+  string api = 9;
+  int32 status_code = 10;
+  string error_code = 11;
+  double prompt_tokens = 12;
+  double cached_prompt_tokens = 13;
+  double completion_tokens = 14;
+  double ttft_ms = 15;
+  double latency_ms = 16;
+  string finish_reason = 17;
+  int32 tool_calls = 18;
+  double bytes = 19;
+}
+
+message GetTraceRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message ListSessionTracesRequest {
+  string cluster = 1;
+  string id = 2;
+  string namespace = 3; // only this namespace's calls
+  string cursor = 4;
+}
+
+// Calls as captured (the tokenfactory.generation/v1 record).
+message ListSessionTracesResponse {
+  repeated google.protobuf.Struct traces = 1;
+  string next = 2;
+}
+
+message ListFlowsResponse {
+  repeated Flow flows = 1;
+}
+
+message Flow {
+  string consumer = 1; // namespace/name; empty for keys no consumer owns
+  string alias = 2;
+  string contract = 3;
+  string target = 4; // namespace/name, provider:<name>/<model>, or empty when refused
+  string path = 5;
+  double requests = 6;
+}
+
+message ListQueuesResponse {
+  repeated Queue queues = 1;
+}
+
+message Queue {
+  string alias = 1;
+  int32 queued = 2;
+  int32 in_flight = 3;
+  Waits waits = 4;
+}
+
+message GetShowbackResponse {
+  repeated Showback consumers = 1;
+}
+
+message Showback {
+  string consumer = 1; // namespace/name; empty for keys no consumer owns
+  string team = 2;
+  string budget_center = 3;
+  double requests = 4;
+  double tokens = 5;
+  double provider_tokens = 6;
+  double provider_usd = 7;
+  double gpu_hours = 8;
+  double gpu_usd = 9;
+}
+
+message GetTokenUsageResponse {
+  repeated TokenUsage usage = 1;
+}
+
+message TokenUsage {
+  string key = 1;
+  string model = 2; // the alias
+  string path = 3;
+  double requests = 4;
+  double errors = 5;
+  double prompt_tokens = 6;
+  double completion_tokens = 7;
+  google.protobuf.DoubleValue ttft_p50_ms = 8;
+}
+
+message GetMetricsResponse {
+  repeated MetricPoint points = 1;
+}
+
+message MetricPoint {
+  google.protobuf.Timestamp t = 1;
+  double requests = 2;
+  double errors = 3;
+  double completion_tokens = 4;
+  double prompt_tokens = 5;
+  double cached_prompt_tokens = 6;
+  google.protobuf.DoubleValue ttft_p50_ms = 7;
+  google.protobuf.DoubleValue ttft_p95_ms = 8;
+}
+
+message GetModelMetricsResponse {
+  repeated ModelPoint points = 1;
+}
+
+message ModelPoint {
+  google.protobuf.Timestamp t = 1;
+  string model = 2;
+  double requests = 3;
+  double errors = 4;
+  double completion_tokens = 5;
+  double prompt_tokens = 6;
+  double cached_prompt_tokens = 7;
+}
+
+message GetEngineMetricsResponse {
+  repeated EngineSample samples = 1;
+}
+
+// Null where the engine reports nothing.
+message EngineSample {
+  google.protobuf.Timestamp t = 1;
+  string model = 2;
+  google.protobuf.DoubleValue gpu_util = 3; // %, mean over the model's GPUs
+  google.protobuf.DoubleValue gpu_mem_mib = 4; // summed over its GPUs
+  google.protobuf.DoubleValue running = 5;
+  google.protobuf.DoubleValue queued = 6;
+  google.protobuf.DoubleValue kv_usage = 7; // 0-1
+}

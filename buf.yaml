@@ -10,6 +10,9 @@ modules:
   - path: criu
     name: buf.build/cedana/criu
 
+deps:
+  - buf.build/googleapis/googleapis
+
 lint:
   use:
     - MINIMAL

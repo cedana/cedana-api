@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// A workload is what the user submitted and outlives any one run of it: a Deployment, Job or bare
+// Pod on Kubernetes, a job on SLURM, a job of the Cedana daemon on a single machine.
+message Workload {
+  string id = 1; // the scheduler's own id: object UID, SLURM job id, daemon job id
+  string cluster_id = 2;
+  string namespace = 3; // Kubernetes namespace, SLURM account, the job's Unix user on a single machine
+  string name = 4;
+  string kind = 5; // the scheduler's word for it: "Deployment", "Job", "Pod"; "job" on SLURM and a single machine
+  string owner = 6; // who submitted it, as the scheduler knows them
+  map<string, string> labels = 7;
+  WorkloadSettings settings = 8;
+  // Current ones; history comes from operations. In a list, at most 10 of each workload's, those that
+  // failed or wait first: a workload may have one on every node.
+  repeated Execution executions = 9;
+  ExecutionsSummary summary = 11; // of all of them
+  // Set when its next execution starts from a checkpoint: one its settings name, or its own newest.
+  RestoreSource restores_from = 10;
+}
+
+// A workload's current executions, counted.
+message ExecutionsSummary {
+  message State {
+    ExecutionState state = 1;
+    int32 executions = 2;
+  }
+  int32 total = 1;
+  repeated State states = 2; // those there are, by state
+  int32 gpus = 3; // held between them
+}
+
+// The checkpoint a new execution would start from now: the newest ready one of the name the
+// workload's settings give. Whether a node can restore it is GetCompatibility's to say.
+message RestoreSource {
+  string namespace = 1; // the name's
+  string name = 2; // empty for a workload that goes on from its own newest checkpoint (a requeued SLURM job)
+  // That checkpoint. With none ready, the newest of the name, from which nothing starts. Empty when
+  // there is none, or the caller may not see it.
+  string checkpoint_id = 3;
+  bool ready = 4; // false: a new execution starts fresh
+}
+
+// One run of a workload: a pod, one run of a SLURM job (it gets a new one after a requeue), one
+// process instance.
+message Execution {
+  string id = 1;
+  string workload_id = 2;
+  ExecutionState state = 3;
+  google.protobuf.Timestamp started_at = 4;
+  repeated Task tasks = 5;
+  string restored_from = 6; // checkpoint id, when this execution began as a restore
+  string restored_from_name = 9; // that checkpoint's name, while the cluster has it
+  string name = 7; // the scheduler's name for this run, e.g. the pod's name
+  string message = 8; // why it is pending or failed, in the scheduler's words
+}
+
+enum ExecutionState {
+  EXECUTION_STATE_UNSPECIFIED = 0;
+  EXECUTION_STATE_PENDING = 1;
+  EXECUTION_STATE_RUNNING = 2;
+  EXECUTION_STATE_SUCCEEDED = 3;
+  EXECUTION_STATE_FAILED = 4;
+  EXECUTION_STATE_TERMINATING = 5;
+}
+
+// The unit Cedana checkpoints: a container, a SLURM job step, a process.
+message Task {
+  string id = 1;
+  string name = 2;
+  string node = 3;
+  bool checkpointable = 4;
+  string not_checkpointable_reason = 5;
+  int32 gpus = 6;
+}
+
+// Per-workload settings, set on the workload itself: cedana.ai/* annotations on Kubernetes, and
+// sbatch's --cedana-checkpoint on SLURM, which the spoke hears from the job's node once it runs.
+message WorkloadSettings {
+  string checkpoint_name = 1; // a new execution restores from the latest ready checkpoint of this name
+  string checkpoint_dir = 2; // where its checkpoints go, e.g. "s3://bucket/prefix"; empty for the cluster's own
+  map<string, string> options = 3;
+}

@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package daemon;
+
+// Written beside every dump once its data is stored, as "<path>.manifest.json". A dump without one
+// is incomplete and is never restored from.
+message Manifest {
+  reserved 1; // Version: the file's layout is part of the "cedana" part's format
+  reserved "Version";
+  string Name = 2;
+  string Path = 3; // of the dump
+  string Type = 4;
+  int64 CreatedAt = 5; // unix seconds
+  int64 Size = 6; // bytes, before compression
+  reserved 7, 8, 9, 11;
+  map<string, string> Labels = 10; // from DumpReq
+  Deprecation Deprecated = 12; // unset for a dump in use
+  // What the dump is made of, by the component that wrote each part: "cedana" (the dump itself and
+  // the machine it was taken on), "criu" (the process images), "gpu" (GPU state, when the processes
+  // used one) and "streamer" (how a streamed dump is laid out). Cedana's own plugins are part of
+  // "cedana", whose fact "plugins" names those the dump needs. A restore compares every part with the
+  // same component on its own machine before it touches anything.
+  map<string, Part> Parts = 13;
+  // The kind of storage that holds the dump, as its storage declares: "memory", "local_disk",
+  // "nfs" or "object". Memory and local disk are on the machine that wrote it alone.
+  string StorageTier = 14;
+}
+
+// One component's part of a dump, or that component on a machine.
+message Part {
+  // What the part's data looks like, declared by the component itself and raised only when it
+  // starts writing something its older releases cannot read, never just because it was released.
+  // A machine restores a part whose format is its own or up to 4 before it; 0 is not compared.
+  uint32 Format = 1;
+  reserved 2;
+  reserved "OldestFormat";
+  string Version = 3; // the release of the component, shown only
+  // What else is known, by name: for "cedana" the "cpu.arch" and "kernel.release", for "gpu" the
+  // "driver.version", "cuda.version", "checksum" of the state and the "parent" of a delta. A fact
+  // one side does not report is not compared.
+  map<string, Fact> Facts = 4;
+}
+
+message Fact {
+  repeated string Values = 1;
+}
+
+// A deprecated dump is kept and can still be restored by name, but nothing picks it by itself.
+message Deprecation {
+  int64 At = 1; // unix seconds
+  string By = 2;
+}

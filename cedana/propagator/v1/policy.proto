@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "google/protobuf/duration.proto";
+
+// A policy lives on the cluster: a policies.cedana.ai resource on Kubernetes; on SLURM and a single
+// machine, which have nowhere to keep one, the spoke's own store. The API reads and writes it there
+// and keeps no other copy. An operation names its policy as "namespace/name", or "name" for a
+// cluster-wide one.
+message Policy {
+  string name = 1;
+  string cluster_id = 2;
+  string namespace = 3; // empty for cluster-wide
+  Selector selector = 4;
+  repeated PolicyTrigger triggers = 5;
+  Retention retention = 6;
+  bool paused = 7;
+}
+
+// Resolved against the live cluster each time the policy runs.
+message Selector {
+  repeated string namespaces = 1;
+  map<string, string> labels = 2;
+  repeated string kinds = 3;
+  repeated string names = 4;
+}
+
+message PolicyTrigger {
+  oneof on {
+    google.protobuf.Duration interval = 1;
+    bool preemption = 2;
+    MaintenanceWindow maintenance = 3;
+  }
+}
+
+// A maintenance trigger checkpoints as the window it schedules begins, and 15 minutes before any
+// maintenance the cluster schedules itself (SLURM's MAINT reservations) on a node the workload runs
+// on. With no schedule, it follows only the cluster's own.
+message MaintenanceWindow {
+  string schedule = 1; // cron expression for the start; empty for the cluster's own maintenance only
+  google.protobuf.Duration duration = 2; // required with a schedule
+  repeated string nodes = 3; // empty for every node
+}
+
+message Retention {
+  // Both apply to the checkpoints this policy had written, per workload.
+  int32 keep_last = 1; // newest ready checkpoints kept; 0 keeps all
+  google.protobuf.Duration max_age = 2;
+}

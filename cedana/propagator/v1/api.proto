@@ -1,0 +1,741 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "cloud/v1/cloud.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "propagator/v1/checkpoint.proto";
+import "propagator/v1/cluster.proto";
+import "propagator/v1/operation.proto";
+import "propagator/v1/policy.proto";
+import "propagator/v1/telemetry.proto";
+import "propagator/v1/workload.proto";
+
+// The Cedana API. Every spoke serves it for its own cluster, and a gateway serves it for every
+// cluster connected to it, by forwarding each call to that cluster's spoke. Answers come from the
+// live cluster and from what its spoke keeps: the history of operations, and a copy of what
+// checkpoint storage holds.
+//
+// Each method needs a permission ("<verb> <resource>", as GetAccess lists the caller's); the spoke
+// checks it with the cluster's own authorization (Kubernetes RBAC on the cedana.ai group, Unix
+// identity on SLURM and a single machine). Without "list", a list of workloads, checkpoints or
+// operations shows what the caller may "get", such as their own jobs on SLURM.
+
+// The clusters, their nodes, and what the caller may do in each.
+service Clusters {
+  // Lists the clusters. A spoke lists its own; a gateway, every cluster its organization enrolled.
+  // Any signed-in caller may.
+  rpc ListClusters(ListClustersRequest) returns (ListClustersResponse) {
+    option (google.api.http) = {get: "/v1/clusters"};
+  }
+  // Returns one cluster. Any signed-in caller may.
+  rpc GetCluster(GetClusterRequest) returns (Cluster) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}"};
+  }
+  // Lists the nodes, by name. On Kubernetes, those Cedana's helper is on; on SLURM, every compute node.
+  // Needs "list nodes".
+  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes"};
+  }
+  // Counts the nodes by state, and by what hardware they are. Needs "list nodes".
+  rpc SummarizeNodes(SummarizeNodesRequest) returns (NodesSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes:summary"};
+  }
+  // Says who the caller is and what they may do. A UI hides the rest. Any signed-in caller may.
+  rpc GetAccess(GetAccessRequest) returns (Access) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/access"};
+  }
+}
+
+// What each cluster runs: Deployments, Jobs and Pods on Kubernetes, jobs on SLURM, and the Cedana
+// daemon's jobs on a single machine.
+service Workloads {
+  // Lists the workloads, by namespace and name. Shows those the caller may see: all with "list
+  // workloads", else each one they may "get".
+  rpc ListWorkloads(ListWorkloadsRequest) returns (ListWorkloadsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads"};
+  }
+  // Counts the workloads, and those with a checkpoint to go back to. Needs "list workloads": in the
+  // namespace when one is named, else across the cluster.
+  rpc SummarizeWorkloads(SummarizeWorkloadsRequest) returns (WorkloadsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads:summary"};
+  }
+  // Returns one workload. Needs "get workloads".
+  rpc GetWorkload(GetWorkloadRequest) returns (Workload) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads/{id}"};
+  }
+}
+
+// The checkpoints in the storage a cluster can read.
+service Checkpoints {
+  // Lists the checkpoints, newest first. Shows those the caller may see: all with "list checkpoints",
+  // else each one they may "get".
+  rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints"};
+  }
+  // Counts the checkpoints and what they take, by where they are and by workload. The filters are
+  // ListCheckpoints's. Needs "list checkpoints": in the namespace when one is named, else across the
+  // cluster.
+  rpc SummarizeCheckpoints(SummarizeCheckpointsRequest) returns (CheckpointsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints:summary"};
+  }
+  // Returns one checkpoint. Needs "get checkpoints".
+  rpc GetCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}"};
+  }
+  // Marks a checkpoint as one not to pick. Restores by name and "the latest" skip it from then on; it
+  // can still be restored by id. There is no way back. Needs "update checkpoints".
+  rpc DeprecateCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/checkpoints/{id}:deprecate"};
+  }
+  // Deletes a checkpoint and its data in storage. Needs "delete checkpoints".
+  rpc DeleteCheckpoint(GetCheckpointRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/checkpoints/{id}"};
+  }
+  // Says which nodes can restore a checkpoint. Each connected node answers, with why not. Needs "get
+  // checkpoints".
+  rpc GetCompatibility(GetCheckpointRequest) returns (Compatibility) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints/{id}/compatibility"};
+  }
+}
+
+// Checkpoints and restores being done, and the history of them (13 months).
+service Operations {
+  // Starts a checkpoint of a workload. Returns at once with the operation: follow it with
+  // WatchOperation. Needs "create checkpoints".
+  rpc Checkpoint(CheckpointRequest) returns (Operation) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/operations:checkpoint"
+      body: "*"
+    };
+  }
+  // Starts a restore from a checkpoint. Returns at once with the operation: follow it with
+  // WatchOperation. Needs "create restores" where it goes, and "get checkpoints" where the checkpoint
+  // came from.
+  rpc Restore(RestoreRequest) returns (Operation) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/operations:restore"
+      body: "*"
+    };
+  }
+  // Lists the operations, newest first. Shows those the caller may see: all with "list operations",
+  // else each one they may "get".
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations"};
+  }
+  // Sums up the operations of a time: how they ended, how long they took, why they failed. The filters
+  // are ListOperations's. Needs "list operations": in the namespace when one is named, else across the
+  // cluster.
+  rpc SummarizeOperations(SummarizeOperationsRequest) returns (OperationsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations:summary"};
+  }
+  // Returns one operation, with its stages. Needs "get operations".
+  rpc GetOperation(GetOperationRequest) returns (Operation) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}"};
+  }
+  // Follows an operation until it ends. Streams it as it is now and again each time it changes, one JSON
+  // object per line. Needs "get operations".
+  rpc WatchOperation(GetOperationRequest) returns (stream Operation) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations/{id}:watch"};
+  }
+  // Cancels a running operation. Cancelling a restore also removes the workload it started. Needs
+  // "delete operations".
+  rpc CancelOperation(GetOperationRequest) returns (Operation) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/operations/{id}:cancel"};
+  }
+}
+
+// Which workloads are checkpointed without anyone asking, when, and which checkpoints are kept.
+service Policies {
+  // Lists the checkpoint policies. Shows those the caller may see: all with "list policies", else
+  // each one they may "get".
+  rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/policies"};
+  }
+  // Creates a policy, or replaces the one of its name. Needs "update policies".
+  rpc PutPolicy(PutPolicyRequest) returns (Policy) {
+    option (google.api.http) = {
+      put: "/v1/clusters/{cluster}/policies/{policy.name}"
+      body: "policy"
+    };
+  }
+  // Deletes a policy. The checkpoints it had written stay. Needs "delete policies".
+  rpc DeletePolicy(DeletePolicyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/clusters/{cluster}/policies/{name}"};
+  }
+}
+
+// What the cluster is billed by, kept in its spoke for 400 days, and until Cedana Cloud has it (a
+// closed hour never changes).
+service Usage {
+  // Lists the closed hours of billed usage, oldest first. Needs "get usage".
+  rpc ListUsageHours(ListUsageHoursRequest) returns (ListUsageHoursResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/usage"};
+  }
+  // Exports the signed usage hours as one file. A cluster that cannot report to Cedana Cloud sends it to
+  // Cedana instead. Needs "get usage".
+  rpc ExportUsage(ExportUsageRequest) returns (cloud.v1.UsageExport) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/usage:export"};
+  }
+}
+
+// The Cedana release the cluster runs, and its upgrade to another. The whole cluster runs one: every
+// node, the spoke, the helper and the UI change together, or not at all.
+service Releases {
+  // Returns the release the cluster runs, the newer ones there are, and how the upgrade to one goes.
+  // Needs "get releases".
+  rpc GetRelease(GetReleaseRequest) returns (ClusterRelease) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/release"};
+  }
+  // Upgrades the cluster to a release. A job in the cluster runs the Helm upgrade, with the settings
+  // the install has: it waits for running checkpoints and restores, checks that the settings still
+  // fit before it changes anything, and rolls back when a node does not come up healthy. Refused where
+  // ClusterRelease.manual says why. Needs "update releases".
+  rpc StartUpgrade(StartUpgradeRequest) returns (ClusterRelease) {
+    option (google.api.http) = {
+      post: "/v1/clusters/{cluster}/release:upgrade"
+      body: "*"
+    };
+  }
+  // Cancels an upgrade that still waits: once it changes the cluster, it ends by itself. Needs "update
+  // releases".
+  rpc CancelUpgrade(CancelUpgradeRequest) returns (ClusterRelease) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/release:cancelUpgrade"};
+  }
+}
+
+// Cedana's logs and traces from the cluster's nodes, kept in the spoke.
+service Telemetry {
+  // Lists Cedana's log records, newest or oldest first. Needs "list logs": in the operation's
+  // namespace for the logs of one operation, else across the cluster.
+  rpc ListLogs(ListLogsRequest) returns (ListLogsResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/logs"};
+  }
+  // Counts log records by component, node, severity and time. They show what a list of the same
+  // filters holds, and what each filter can be changed to. Needs what listing them does.
+  rpc SummarizeLogs(SummarizeLogsRequest) returns (LogsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/logs:summary"};
+  }
+  // Lists the trace spans of an operation, or of one trace. Needs "list logs": in the operation's
+  // namespace when one is named, else across the cluster.
+  rpc ListSpans(ListSpansRequest) returns (ListSpansResponse) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/spans"};
+  }
+}
+
+message GetReleaseRequest {
+  string cluster = 1;
+}
+
+message StartUpgradeRequest {
+  string cluster = 1;
+  string version = 2; // of one of ClusterRelease.newer
+  // Upgrade though checkpoints that the cluster can restore now will be too old for the release
+  // (ClusterRelease.checkpoints_after). Without it such an upgrade is refused.
+  bool lose_checkpoints = 3;
+}
+
+message CancelUpgradeRequest {
+  string cluster = 1;
+}
+
+message ClusterRelease {
+  string version = 1; // e.g. v1.2.0; what a pre-release was built from, e.g. a branch
+  bool prerelease = 2; // not one of Cedana's releases
+  // The releases it can move to, newest first, with what is new in each. For a pre-release, the newest
+  // one alone. Kept in the spoke, so they show while Cedana Cloud is away.
+  repeated cloud.v1.Release newer = 3;
+  google.protobuf.Timestamp listed_at = 4; // when Cedana Cloud last listed its releases
+  string list_error = 5; // why the list is not fresh
+  Installer installer = 6;
+  // Why StartUpgrade is refused, in words, and what upgrades the cluster instead: a command, or the
+  // lines to change where Git holds the install. Both empty where StartUpgrade works.
+  string manual = 7;
+  string instructions = 8;
+  // What the install was given apart from the chart's defaults. An upgrade keeps all but the pins.
+  repeated InstallSetting settings = 9;
+  // Where the install pulls Cedana's images from, when that is not Cedana Cloud, and the images an
+  // upgrade to the newest release needs there first.
+  string mirror = 10;
+  repeated string images = 11;
+  int32 nodes = 12; // that Cedana is installed on
+  int32 cluster_nodes = 13; // that the cluster has
+  Upgrade upgrade = 14; // the one running, or the last one
+  RestorabilityCounts checkpoints = 15; // by the release the cluster runs
+  // By each of `newer` whose formats are known, by version.
+  map<string, RestorabilityCounts> checkpoints_after = 16;
+}
+
+// What installed Cedana in the cluster.
+enum Installer {
+  INSTALLER_UNSPECIFIED = 0;
+  INSTALLER_HELM = 1;
+  INSTALLER_ARGO_CD = 2;
+  INSTALLER_FLUX = 3;
+  INSTALLER_SCRIPT = 4; // Cedana's own, on SLURM and a single machine
+  INSTALLER_OTHER = 5; // Kubernetes manifests applied by something else
+}
+
+message InstallSetting {
+  string name = 1; // as the chart names it, e.g. checkpoint.dir
+  string value = 2; // empty for a secret
+  bool secret = 3;
+  bool pin = 4; // it holds a part of Cedana at a version of its own: an upgrade drops it, since the parts must match
+}
+
+message Upgrade {
+  string from = 1;
+  string to = 2;
+  UpgradeState state = 3;
+  string message = 4; // why it failed or was rolled back
+  string actor = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp finished_at = 7; // unset while it runs
+  int32 operations = 8; // running checkpoints and restores it waits for
+  int32 nodes_ready = 9; // that run the new release and are healthy
+  int32 nodes = 10; // that it waits for: those that were up when it started
+  int64 lost_checkpoints = 11; // that it made too old to restore
+}
+
+enum UpgradeState {
+  UPGRADE_STATE_UNSPECIFIED = 0;
+  UPGRADE_STATE_WAITING = 1; // for running checkpoints and restores to end; nothing has changed
+  UPGRADE_STATE_CHECKING = 2; // that the settings fit the new release; nothing has changed
+  UPGRADE_STATE_UPGRADING = 3; // everything is replaced
+  UPGRADE_STATE_VERIFYING = 4; // that every node comes back healthy
+  UPGRADE_STATE_ROLLING_BACK = 5;
+  UPGRADE_STATE_SUCCEEDED = 6;
+  UPGRADE_STATE_FAILED = 7; // before anything changed, or it could not be rolled back: message says which
+  UPGRADE_STATE_ROLLED_BACK = 8; // it runs what it ran before
+  UPGRADE_STATE_CANCELLED = 9;
+}
+
+message ListUsageHoursRequest {
+  string cluster = 1;
+  google.protobuf.Timestamp since = 2; // 30 days ago when unset
+}
+
+message ListUsageHoursResponse {
+  repeated UsageHour hours = 1; // oldest first
+}
+
+message UsageHour {
+  cloud.v1.UsageHour hour = 1;
+  bool reported = 2; // Cedana Cloud has it
+}
+
+message ExportUsageRequest {
+  string cluster = 1;
+  google.protobuf.Timestamp since = 2; // every hour kept when unset
+}
+
+message ListClustersRequest {}
+
+message ListClustersResponse {
+  repeated Cluster clusters = 1;
+}
+
+message GetClusterRequest {
+  string cluster = 1; // a cluster id; a spoke also answers to "local"
+}
+
+message ListNodesRequest {
+  string cluster = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  bool not_ready = 4; // only the nodes that are not ready
+  string name = 5; // only the nodes whose name contains this, ignoring case
+  repeated string names = 6; // only these
+  NodeState state = 7;
+  optional bool gpu = 8; // only the nodes with a GPU, or without one
+  string warning = 9; // only the nodes whose health check warns of this part, such as "storage"
+}
+
+// Nodes by name, a page at a time.
+message ListNodesResponse {
+  repeated Node nodes = 1;
+  string next_page_token = 2;
+  int32 total = 3; // every node of the cluster, whatever is asked for, on every page
+  int32 ready = 4; // of those, the ready ones
+}
+
+message SummarizeNodesRequest {
+  string cluster = 1;
+}
+
+message NodesSummary {
+  int32 total = 1;
+  repeated StateCount states = 2; // those there are
+  repeated Hardware hardware = 3; // with GPUs first, then the most nodes
+  double cpus = 4; // of all nodes together
+  int64 memory_bytes = 5;
+  int32 gpus = 6;
+  int64 gpu_memory_bytes = 7;
+  map<string, int32> warnings = 8; // nodes whose health check warns, by the part it warns of
+
+  message StateCount {
+    NodeState state = 1;
+    int32 nodes = 2;
+  }
+  // Nodes with the same GPUs, or without any, of the same instance type.
+  message Hardware {
+    string gpu_model = 1; // empty for nodes without GPUs
+    int32 gpus = 2; // in each node
+    int64 gpu_memory_bytes = 3; // of each GPU
+    string instance_type = 4;
+    string arch = 5;
+    double cpus = 6; // of each node, when all have the same
+    int64 memory_bytes = 7; // of each node, when all have the same
+    int32 nodes = 8;
+    int32 ready = 9;
+    int32 preemptible = 10;
+  }
+}
+
+message GetAccessRequest {
+  string cluster = 1;
+  string namespace = 2;
+  // Who owns what the permissions are for, e.g. a workload's owner: on SLURM and a single machine a
+  // job's owner may act on their own job. Empty for anything in the namespace.
+  string owner = 3;
+}
+
+message Access {
+  string user = 1;
+  repeated string groups = 2;
+  repeated string permissions = 3; // "<verb> <resource>[/<subresource>]", e.g. "create checkpoints", "create models/chat"
+}
+
+message ListWorkloadsRequest {
+  string cluster = 1;
+  string namespace = 2;
+  string label_selector = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+  string name = 6; // only the workloads whose name contains this, ignoring case
+  string node = 7; // only the workloads with an execution on it
+  // Only the workloads that run under Cedana: pods of its runtime class on Kubernetes, jobs a node
+  // can checkpoint elsewhere.
+  bool managed = 8;
+  repeated string ids = 9; // only these
+  optional bool gpu = 10; // only the workloads that hold a GPU, or that hold none
+  ExecutionState state = 11; // only the workloads with an execution in it
+  bool restores = 12; // only the workloads whose next execution starts from a checkpoint
+  optional bool checkpointed = 13; // only the workloads with a ready checkpoint, or without one
+}
+
+// Workloads by namespace and name, a page at a time.
+message ListWorkloadsResponse {
+  repeated Workload workloads = 1;
+  string next_page_token = 2;
+  int32 total = 3; // every workload that matches, on every page
+}
+
+message SummarizeWorkloadsRequest {
+  string cluster = 1;
+  string namespace = 2;
+}
+
+message WorkloadsSummary {
+  int32 total = 1;
+  int32 managed = 2; // run under Cedana (see ListWorkloadsRequest.managed)
+  int32 gpu = 3; // hold a GPU
+  int32 checkpointed = 4; // of the managed, those with a ready checkpoint
+  int32 restored = 5; // of the managed, those that run on from a checkpoint
+}
+
+message GetWorkloadRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message ListCheckpointsRequest {
+  string cluster = 1;
+  string name = 2;
+  string workload_id = 3;
+  string namespace = 4;
+  // Also list checkpoints other clusters of the organization wrote to storage this cluster can read.
+  bool all_sources = 5;
+  int32 page_size = 6;
+  string page_token = 7;
+  string policy = 8; // the policy that had them written, as an operation names it
+  CheckpointState state = 9;
+  repeated string ids = 10; // only these
+  optional bool gpu = 11; // only the checkpoints with GPU state, or without any
+  Restorability restorability = 12;
+}
+
+// Each without its source's spec, which GetCheckpoint has.
+message ListCheckpointsResponse {
+  repeated Checkpoint checkpoints = 1;
+  string next_page_token = 2;
+  // Every checkpoint that matches, on every page. Set only when the caller may list all of them;
+  // unset when the list is filtered to what the caller may get.
+  optional int32 total = 3;
+}
+
+message SummarizeCheckpointsRequest {
+  string cluster = 1;
+  string name = 2;
+  string workload_id = 3;
+  string namespace = 4;
+  bool all_sources = 5;
+  string policy = 6;
+  CheckpointState state = 7;
+  optional bool gpu = 8;
+  Restorability restorability = 9;
+}
+
+message CheckpointsSummary {
+  int64 total = 1;
+  int64 size_bytes = 2;
+  int64 restored = 3; // those a workload was restored from at least once, while the spoke keeps its operations
+  google.protobuf.Timestamp newest = 4;
+  repeated Tier tiers = 5; // where their data is, most of it first
+  repeated WorkloadCheckpoints workloads = 6; // the 10 whose checkpoints take the most
+  RestorabilityCounts restorability = 7; // by the release the cluster runs
+
+  message Tier {
+    StorageTier tier = 1;
+    int64 checkpoints = 2;
+    int64 size_bytes = 3;
+  }
+  message WorkloadCheckpoints {
+    string workload_id = 1; // empty when several of the name, one after the other, had them
+    string namespace = 2;
+    string name = 3;
+    int64 checkpoints = 4;
+    int64 size_bytes = 5;
+    google.protobuf.Timestamp newest = 6;
+  }
+}
+
+message GetCheckpointRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message CheckpointRequest {
+  string cluster = 1;
+  // The workload, by id or by namespace and name. The spoke resolves it against the live cluster.
+  string workload_id = 2;
+  string namespace = 3;
+  string name = 4;
+  // Refuse unless this is still the workload's running execution.
+  string execution_id = 5;
+  string checkpoint_name = 6; // empty for the workload's own, if its settings name one
+  string checkpoint_dir = 7; // empty for the workload's or the cluster's own
+  map<string, string> options = 8; // CRIU options, by name
+}
+
+message RestoreRequest {
+  string cluster = 1; // the destination
+  string checkpoint_id = 2;
+  string source_cluster = 3; // when the checkpoint was written by another cluster
+  string namespace = 4; // empty for the namespace it came from
+  string node = 5; // empty to let the scheduler place it
+}
+
+message ListOperationsRequest {
+  string cluster = 1;
+  OperationKind kind = 2;
+  OperationState state = 3;
+  string workload_id = 4;
+  string checkpoint_id = 5;
+  string namespace = 6;
+  int32 page_size = 7;
+  string page_token = 8;
+  Trigger trigger = 9;
+  string policy = 10; // as an operation names it: "namespace/name", or "name" for a cluster-wide one
+  string node = 11;
+  repeated string ids = 12; // only these
+  optional bool gpu = 13; // only the operations on what holds a GPU, or on what holds none
+}
+
+// Each without its stages and storage metrics, which GetOperation has.
+message ListOperationsResponse {
+  repeated Operation operations = 1;
+  string next_page_token = 2;
+  // Every operation that matches, on every page. Set only when the caller may list all of them;
+  // unset when the list is filtered to what the caller may get.
+  optional int32 total = 3;
+}
+
+message SummarizeOperationsRequest {
+  string cluster = 1;
+  OperationKind kind = 2;
+  OperationState state = 3;
+  string workload_id = 4;
+  string checkpoint_id = 5;
+  string namespace = 6;
+  Trigger trigger = 7;
+  string policy = 8;
+  string node = 9;
+  optional bool gpu = 10;
+  // Operations started from start up to, not including, end: the last 7 days when unset.
+  google.protobuf.Timestamp start_time = 11;
+  google.protobuf.Timestamp end_time = 12;
+  int32 buckets = 13; // how many parts to count the time in; 60 when unset, 200 at most
+}
+
+message OperationsSummary {
+  repeated KindSummary kinds = 1; // those there are: checkpoints, then restores
+  repeated FailureCount failures = 2; // the most first; restores that started fresh included
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  // The operations over that time, in equal parts, earliest first; parts without any are left out.
+  repeated Bucket buckets = 5;
+
+  // How operations ended.
+  message Outcomes {
+    int64 succeeded = 1;
+    int64 failed = 2; // timed out included
+    int64 started_fresh = 3; // restores that failed, whose workload the runtime started fresh instead
+    int64 unconfirmed = 4;
+    int64 cancelled = 5;
+    int64 running = 6;
+  }
+  message KindSummary {
+    OperationKind kind = 1;
+    Outcomes outcomes = 2;
+    // Of those that succeeded.
+    google.protobuf.Duration median = 3;
+    google.protobuf.Duration p95 = 4;
+    google.protobuf.Duration resumed = 5; // of all together (see Operation.resumed)
+    // Of the last 1000, in the order they run: the time each took itself, without the stages within it.
+    repeated StageTime stages = 6;
+  }
+  message StageTime {
+    string name = 1;
+    google.protobuf.Duration median = 2;
+    google.protobuf.Duration p95 = 3;
+  }
+  message FailureCount {
+    OperationKind kind = 1;
+    FailureReason reason = 2;
+    int64 count = 3;
+  }
+  message Bucket {
+    google.protobuf.Timestamp start = 1;
+    Outcomes checkpoints = 2;
+    Outcomes restores = 3;
+  }
+}
+
+message GetOperationRequest {
+  string cluster = 1;
+  string id = 2;
+}
+
+message ListPoliciesRequest {
+  string cluster = 1;
+  string namespace = 2;
+}
+
+message ListPoliciesResponse {
+  repeated Policy policies = 1;
+}
+
+message PutPolicyRequest {
+  string cluster = 1;
+  Policy policy = 2;
+}
+
+message DeletePolicyRequest {
+  string cluster = 1;
+  string name = 2;
+  string namespace = 3;
+}
+
+// Every filter set must match; one with several values matches any of them.
+message ListLogsRequest {
+  string cluster = 1;
+  string operation_id = 2;
+  repeated string nodes = 3;
+  // Records from start up to, not including, end; either may be unset.
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  Severity min_severity = 6;
+  string contains = 7; // in the body or an attribute's value, ignoring case
+  int32 page_size = 8; // 100 when unset or over 1000
+  // The next_page_token of the page before, or the id of any record: the page starts after it, in
+  // the order asked for. So a list reads on from any of its records, in either direction.
+  string page_token = 9;
+  repeated string services = 10; // the components that logged it, as a record names them
+  repeated Severity severities = 11; // exactly these
+  string trace_id = 12;
+  bool oldest_first = 13;
+}
+
+message ListLogsResponse {
+  repeated LogRecord records = 1;
+  // Empty when there are no more now. To follow logs as they come, ask again for the oldest first
+  // from a few seconds before the last record, as components send theirs that far apart, and drop
+  // the records already read by their ids.
+  string next_page_token = 2;
+}
+
+// The filters are ListLogs's.
+message SummarizeLogsRequest {
+  string cluster = 1;
+  string operation_id = 2;
+  repeated string nodes = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  Severity min_severity = 6;
+  string contains = 7;
+  repeated string services = 8;
+  repeated Severity severities = 9;
+  string trace_id = 10;
+  int32 buckets = 11; // how many parts to count the time in; 60 when unset, 200 at most
+}
+
+message LogsSummary {
+  int64 total = 1; // of the records every filter matches
+  // Each filter's own values, the most first, counted with every filter but that one: what
+  // choosing another value would list.
+  repeated ValueCount services = 2;
+  repeated ValueCount nodes = 3;
+  repeated SeverityCount severities = 4; // lowest first; min_severity counts as this filter's too
+  // When the first and the last record matched were logged.
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  // The records every filter matches over that time, in equal parts, earliest first; parts
+  // without any are left out.
+  repeated Bucket buckets = 7;
+  // There were too many records to look at all of them: the counts are of fewer than there are.
+  bool partial = 8;
+
+  message ValueCount {
+    string value = 1;
+    int64 count = 2;
+  }
+  message SeverityCount {
+    Severity value = 1;
+    int64 count = 2;
+  }
+  message Bucket {
+    google.protobuf.Timestamp start = 1;
+    repeated SeverityCount severities = 2;
+  }
+}
+
+message ListSpansRequest {
+  string cluster = 1;
+  // One of the two. An operation's spans are those that name it, with every span of their traces.
+  string operation_id = 2;
+  string trace_id = 3;
+  // Spans that overlap the time from start to end; either may be unset.
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  int32 page_size = 6; // 1000 when unset or over 10000
+  string page_token = 7;
+}
+
+message ListSpansResponse {
+  repeated Span spans = 1; // by start, earliest first
+  string next_page_token = 2;
+}

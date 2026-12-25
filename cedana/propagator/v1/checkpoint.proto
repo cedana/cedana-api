@@ -1,0 +1,137 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "google/protobuf/timestamp.proto";
+import "propagator/v1/workload.proto";
+
+// A checkpoint as its manifest describes it. The manifest is written beside the checkpoint data and
+// is the only record of it: a checkpoint exists because storage holds a complete one.
+message Checkpoint {
+  string id = 1;
+  string name = 2;
+  string operation_id = 3; // the operation that wrote it
+  CheckpointSource source = 5;
+  repeated TaskCheckpoint tasks = 6; // one per task; several for a multi-node workload
+  CheckpointState state = 7;
+  google.protobuf.Timestamp created_at = 8;
+  int64 size_bytes = 9;
+  reserved 10, 11;
+  reserved "manifest_version";
+  string policy = 12; // the policy that had it written, as an operation names it; its retention applies
+  reserved 13;
+  map<string, Part> parts = 15; // what it is made of, by component, from its manifests
+  Deprecation deprecation = 14; // set when state is deprecated
+  Restorability restorability = 16; // by the release of Cedana the cluster runs
+}
+
+enum CheckpointState {
+  CHECKPOINT_STATE_UNSPECIFIED = 0;
+  CHECKPOINT_STATE_WRITING = 1;
+  CHECKPOINT_STATE_READY = 2;
+  CHECKPOINT_STATE_FAILED = 3; // partial data; never restored from
+  CHECKPOINT_STATE_DEPRECATED = 4; // kept, and restored by id, but declarative restore skips it
+}
+
+// Where the checkpoint came from, kept so it can be restored after the source is gone.
+message CheckpointSource {
+  string cluster_id = 2;
+  Workload workload = 3;
+  string execution_id = 4;
+  bytes spec = 5; // the scheduler's own description of the execution, as it was
+}
+
+message TaskCheckpoint {
+  string task_id = 1;
+  string task_name = 2;
+  string node = 3;
+  string path = 4; // storage URL
+  reserved 5;
+  reserved "node_local";
+  string checksum = 6; // "sha256:<hex>"
+  int64 size_bytes = 7;
+  bool gpu = 8;
+  StorageState storage_state = 9;
+  StorageTier storage_tier = 10; // as the storage plugin that holds it declares
+}
+
+// Where a task's checkpoint data is. Only a local or durable one is restored from.
+enum StorageState {
+  STORAGE_STATE_UNSPECIFIED = 0;
+  STORAGE_STATE_WRITING = 1; // still being stored
+  STORAGE_STATE_LOCAL = 2; // only on `node`, which alone restores it
+  STORAGE_STATE_DURABLE = 3; // in shared storage, restored on any node
+  STORAGE_STATE_FAILED = 4; // storing it failed
+}
+
+// The kind of storage that holds a checkpoint, lowest to highest.
+enum StorageTier {
+  STORAGE_TIER_UNSPECIFIED = 0;
+  STORAGE_TIER_MEMORY = 1; // such as /dev/shm
+  STORAGE_TIER_LOCAL_DISK = 2;
+  STORAGE_TIER_NFS = 3; // or another filesystem the nodes share, such as Lustre
+  STORAGE_TIER_OBJECT = 4; // such as cedana:// and s3://
+}
+
+// One component's part of a checkpoint ("cedana", "criu", "gpu" or "streamer"), or that component on
+// a node. A restore compares each part of the checkpoint with the same component on the node, before
+// it touches anything.
+message Part {
+  // What the part's data looks like, declared by the component itself and raised only when older
+  // releases of it cannot read what it writes. A node restores a part whose format is its own or
+  // up to 4 before it; 0 is not compared.
+  uint32 format = 1;
+  reserved 2;
+  reserved "oldest_format";
+  string version = 3; // the release of the component, shown only
+  map<string, Fact> facts = 4; // what else is known, such as "cpu.arch" or "driver.version"
+}
+
+message Fact {
+  repeated string values = 1;
+}
+
+// Whether a release of Cedana can still restore a checkpoint. Every release reads the last five formats
+// of each part, and formats change now and then, not with every release. What else a restore depends on,
+// such as a node's CPU, is in Compatibility.
+enum Restorability {
+  RESTORABILITY_UNSPECIFIED = 0; // not known: the checkpoint or the release doesn't say its formats
+  RESTORABILITY_RESTORABLE = 1;
+  RESTORABILITY_EXPIRING = 2; // of the oldest format the release reads: an upgrade that brings another ends it
+  RESTORABILITY_TOO_OLD = 3;
+  RESTORABILITY_TOO_NEW = 4; // written by a later release: an upgrade to that one reads it
+}
+
+// How many of a cluster's checkpoints a release can restore.
+message RestorabilityCounts {
+  int64 restorable = 1;
+  int64 expiring = 2; // restorable still, and not among those
+  int64 too_old = 3;
+  int64 too_new = 4;
+  int64 too_old_bytes = 5; // what those too old take in storage
+}
+
+// A deprecated checkpoint is kept and can still be restored by id, but declarative restore and
+// "the latest" skip it. A person deprecates one; Token Factory, its own whose restore failed.
+message Deprecation {
+  google.protobuf.Timestamp at = 1;
+  string by = 2;
+}
+
+// Whether a checkpoint can be restored, as each connected node judges it by the rules its release
+// ships with. A fact with no rule, or one a side does not report, never refuses a restore. The API
+// refuses a restore exactly when the node it would run on has blocks here, or, with no node named,
+// when every node has. A node that could not be asked is left to try.
+message Compatibility {
+  bool restorable = 1; // the API would not refuse it, on the node it picks
+  reserved 2;
+  repeated NodeCompatibility nodes = 3;
+}
+
+message NodeCompatibility {
+  string node = 1;
+  bool restorable = 2; // it was asked, and nothing blocks it
+  repeated string blocks = 3; // why not, each naming the fact and both values
+  repeated string warnings = 4; // what may go wrong, without refusing
+  string error = 5; // the node could not be asked
+}

@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package propagator.v1;
+
+import "google/protobuf/timestamp.proto";
+import "propagator/v1/checkpoint.proto";
+
+// What schedules workloads on a cluster. A new cluster type is a new value here and a new driver in
+// the spoke; nothing else in the API changes.
+enum ClusterKind {
+  CLUSTER_KIND_UNSPECIFIED = 0;
+  CLUSTER_KIND_KUBERNETES = 1;
+  CLUSTER_KIND_SLURM = 2;
+  CLUSTER_KIND_MACHINE = 3; // one Linux machine: a cluster of one node, its workloads the daemon's jobs
+  reserved "CLUSTER_KIND_STANDALONE";
+}
+
+// Where a cluster stands with Cedana. A spoke answers for itself as connected; a gateway lists
+// every cluster its organization enrolled and has not removed.
+enum ClusterState {
+  CLUSTER_STATE_UNSPECIFIED = 0;
+  // Its spoke is connected to the gateway now, or, for a cluster that does not allow remote
+  // access, it reported to Cedana Cloud in the last 15 minutes.
+  CLUSTER_STATE_CONNECTED = 1;
+  // Not connected, and seen in the last 7 days.
+  CLUSTER_STATE_OFFLINE = 2;
+  // Not seen for 7 days or more.
+  CLUSTER_STATE_INACTIVE = 3;
+}
+
+message Cluster {
+  // Kubernetes: the UID of the kube-system namespace, so it stays across reinstalls. Elsewhere, made
+  // once and kept in the spoke's data directory.
+  string id = 1;
+  string name = 2;
+  ClusterKind kind = 3;
+  string release = 4; // its spoke's version, or the one Cedana Cloud last heard when not connected
+  bool connected = 5; // its spoke answers here now: false for a cluster the gateway cannot reach
+  reserved 6;
+  // What its organization is entitled to, e.g. "gpu", whether or not the cluster runs it.
+  repeated string capabilities = 7;
+  // active or ended, as Cedana Cloud last said (empty if it never has), and when it said so.
+  // Ended stops new deployments and scale-ups only.
+  string entitlement = 8;
+  google.protobuf.Timestamp entitlement_as_of = 9;
+  ClusterState state = 10;
+  // Gateway only: when Cedana Cloud last heard from it (enrolled, renewed or reported).
+  google.protobuf.Timestamp last_seen = 11;
+  // Spoke only: why Cedana Cloud refused the cluster, such as that it was removed from its
+  // organization. Empty while it is enrolled, and when it is not enrolled at all.
+  string enrollment_refused = 12;
+}
+
+message Node {
+  string name = 1;
+  string cluster_id = 2;
+  bool ready = 3; // state is ready
+  string arch = 4;
+  string instance_type = 5;
+  bool preemptible = 6; // spot or otherwise reclaimable
+  repeated Gpu gpus = 7;
+  map<string, string> versions = 8; // cedana and each plugin, by name
+  reserved 9;
+  reserved "overrides";
+  map<string, string> labels = 10;
+  bool leaving = 11; // being drained or reclaimed: cordoned, or tainted for removal
+  reserved 12;
+  map<string, Part> parts = 13; // the components here, as a checkpoint's parts are compared with them
+  bool up = 14; // its scheduler counts it as up (Kubernetes: the Ready condition)
+  NodeState state = 15;
+  string state_reason = 16; // why it is not ready, in a few words
+  NodeHealth health = 17; // unset until the node has reported it
+  double cpus = 18; // as its scheduler counts them: cores, or threads
+  int64 memory_bytes = 19;
+}
+
+// Whether Cedana can work on a node.
+enum NodeState {
+  NODE_STATE_UNSPECIFIED = 0;
+  NODE_STATE_READY = 1; // its helper is connected, and its health check found no error
+  NODE_STATE_UNHEALTHY = 2; // its helper is connected, and its health check found errors
+  NODE_STATE_DISCONNECTED = 3; // its helper is not connected: Cedana is not installed there, or not running
+  NODE_STATE_STARTING = 4; // its helper is connected, and has not said yet what its health check found
+}
+
+// The daemon's health check on a node, as its helper last ran it.
+message NodeHealth {
+  google.protobuf.Timestamp checked_at = 1;
+  repeated HealthCheck checks = 2;
+}
+
+message HealthCheck {
+  string part = 1; // what was checked, e.g. "criu", "gpu", "plugins"
+  string name = 2; // of that, e.g. "version"
+  string value = 3; // what was found
+  repeated string errors = 4;
+  repeated string warnings = 5;
+}
+
+message Gpu {
+  string model = 1;
+  int64 memory_bytes = 2; // 0 when neither the cluster nor the node says it
+  string uuid = 3;
+}
