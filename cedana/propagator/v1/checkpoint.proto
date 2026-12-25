@@ -11,7 +11,7 @@ message Checkpoint {
   string id = 1;
   string name = 2;
   string operation_id = 3; // the operation that wrote it
-  string parent_id = 4; // for a delta checkpoint
+  string parent_id = 4; // always empty: a delta's is the fact "parent" of its "gpu" part
   CheckpointSource source = 5;
   repeated TaskCheckpoint tasks = 6; // one per task; several for a multi-node workload
   CheckpointState state = 7;
@@ -23,7 +23,8 @@ message Checkpoint {
   reserved 13;
   map<string, Part> parts = 15; // what it is made of, by component, from its manifests
   Deprecation deprecation = 14; // set when state is deprecated
-  map<string, string> labels = 16; // as the checkpoint was asked for with
+  Restorability restorability = 16; // by the release of Cedana the cluster runs
+  map<string, string> labels = 17; // as the checkpoint was asked for with
 }
 
 enum CheckpointState {
@@ -37,7 +38,7 @@ enum CheckpointState {
 
 // Where the checkpoint came from, kept so it can be restored after the source is gone.
 message CheckpointSource {
-  string organization_id = 1;
+  string organization_id = 1; // always empty
   string cluster_id = 2;
   Workload workload = 3;
   string execution_id = 4;
@@ -76,7 +77,7 @@ enum StorageTier {
   STORAGE_TIER_OBJECT = 4; // such as cedana:// and s3://
 }
 
-// One component's part of a checkpoint ("cedana", "criu", "gpu", a plugin), or that component on
+// One component's part of a checkpoint ("cedana", "criu", "gpu" or "streamer"), or that component on
 // a node. A restore compares each part of the checkpoint with the same component on the node, before
 // it touches anything.
 message Part {
@@ -92,6 +93,26 @@ message Part {
 
 message Fact {
   repeated string values = 1;
+}
+
+// Whether a release of Cedana can still restore a checkpoint. Every release reads the last five formats
+// of each part, and formats change now and then, not with every release. What else a restore depends on,
+// such as a node's CPU, is in Compatibility.
+enum Restorability {
+  RESTORABILITY_UNSPECIFIED = 0; // not known: the checkpoint or the release doesn't say its formats
+  RESTORABILITY_RESTORABLE = 1;
+  RESTORABILITY_EXPIRING = 2; // of the oldest format the release reads: an upgrade that brings another ends it
+  RESTORABILITY_TOO_OLD = 3;
+  RESTORABILITY_TOO_NEW = 4; // written by a later release: an upgrade to that one reads it
+}
+
+// How many of a cluster's checkpoints a release can restore.
+message RestorabilityCounts {
+  int64 restorable = 1;
+  int64 expiring = 2; // restorable still, and not among those
+  int64 too_old = 3;
+  int64 too_new = 4;
+  int64 too_old_bytes = 5; // what those too old take in storage
 }
 
 // A deprecated checkpoint is kept and can still be restored by id, but declarative restore and

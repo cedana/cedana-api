@@ -4,6 +4,7 @@ package propagator.v1;
 
 import "cloud/v1/cloud.proto";
 import "google/api/annotations.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 import "propagator/v1/checkpoint.proto";
@@ -34,9 +35,14 @@ service Clusters {
   rpc GetCluster(GetClusterRequest) returns (Cluster) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}"};
   }
-  // Lists the nodes that run Cedana, by name. Needs "list nodes".
+  // Lists the nodes, by name. On Kubernetes, those Cedana's helper is on; on SLURM, every compute node.
+  // Needs "list nodes".
   rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes"};
+  }
+  // Counts the nodes by state, and by what hardware they are. Needs "list nodes".
+  rpc SummarizeNodes(SummarizeNodesRequest) returns (NodesSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/nodes:summary"};
   }
   // Says who the caller is and what they may do. A UI hides the rest. Any signed-in caller may.
   rpc GetAccess(GetAccessRequest) returns (Access) {
@@ -52,6 +58,11 @@ service Workloads {
   rpc ListWorkloads(ListWorkloadsRequest) returns (ListWorkloadsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads"};
   }
+  // Counts the workloads, and those with a checkpoint to go back to. Needs "list workloads": in the
+  // namespace when one is named, else across the cluster.
+  rpc SummarizeWorkloads(SummarizeWorkloadsRequest) returns (WorkloadsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads:summary"};
+  }
   // Returns one workload. Needs "get workloads".
   rpc GetWorkload(GetWorkloadRequest) returns (Workload) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/workloads/{id}"};
@@ -64,6 +75,12 @@ service Checkpoints {
   // else each one they may "get".
   rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints"};
+  }
+  // Counts the checkpoints and what they take, by where they are and by workload. The filters are
+  // ListCheckpoints's. Needs "list checkpoints": in the namespace when one is named, else across the
+  // cluster.
+  rpc SummarizeCheckpoints(SummarizeCheckpointsRequest) returns (CheckpointsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/checkpoints:summary"};
   }
   // Returns one checkpoint. Needs "get checkpoints".
   rpc GetCheckpoint(GetCheckpointRequest) returns (Checkpoint) {
@@ -109,6 +126,12 @@ service Operations {
   // else each one they may "get".
   rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
     option (google.api.http) = {get: "/v1/clusters/{cluster}/operations"};
+  }
+  // Sums up the operations of a time: how they ended, how long they took, why they failed. The filters
+  // are ListOperations's. Needs "list operations": in the namespace when one is named, else across the
+  // cluster.
+  rpc SummarizeOperations(SummarizeOperationsRequest) returns (OperationsSummary) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/operations:summary"};
   }
   // Returns one operation, with its stages. Needs "get operations".
   rpc GetOperation(GetOperationRequest) returns (Operation) {
@@ -160,21 +183,28 @@ service Usage {
   }
 }
 
-// The Cedana release the cluster's nodes run. The spoke, helper and UI images are the install's
-// (the Helm chart's); a release picked here installs that release's cedana and plugins on each node,
-// through the spoke, once the node runs no Cedana workloads.
+// The Cedana release the cluster runs, and its upgrade to another. The whole cluster runs one: every
+// node, the spoke, the helper and the UI change together, or not at all.
 service Releases {
-  // Returns the release picked for the nodes, those to pick from, and each node's progress. Needs "get
-  // releases".
-  rpc GetReleases(GetReleasesRequest) returns (ClusterReleases) {
-    option (google.api.http) = {get: "/v1/clusters/{cluster}/releases"};
+  // Returns the release the cluster runs, the newer ones there are, and how the upgrade to one goes.
+  // Needs "get releases".
+  rpc GetRelease(GetReleaseRequest) returns (ClusterRelease) {
+    option (google.api.http) = {get: "/v1/clusters/{cluster}/release"};
   }
-  // Picks the release the nodes run, or a channel to follow. Needs "update releases".
-  rpc SetRelease(SetReleaseRequest) returns (ClusterReleases) {
+  // Upgrades the cluster to a release. A job in the cluster runs the Helm upgrade, with the settings
+  // the install has: it waits for running checkpoints and restores, checks that the settings still
+  // fit before it changes anything, and rolls back when a node does not come up healthy. Refused where
+  // ClusterRelease.manual says why. Needs "update releases".
+  rpc StartUpgrade(StartUpgradeRequest) returns (ClusterRelease) {
     option (google.api.http) = {
-      post: "/v1/clusters/{cluster}/releases"
+      post: "/v1/clusters/{cluster}/release:upgrade"
       body: "*"
     };
+  }
+  // Cancels an upgrade that still waits: once it changes the cluster, it ends by itself. Needs "update
+  // releases".
+  rpc CancelUpgrade(CancelUpgradeRequest) returns (ClusterRelease) {
+    option (google.api.http) = {post: "/v1/clusters/{cluster}/release:cancelUpgrade"};
   }
 }
 
@@ -197,52 +227,91 @@ service Telemetry {
   }
 }
 
-message GetReleasesRequest {
+message GetReleaseRequest {
   string cluster = 1;
 }
 
-message SetReleaseRequest {
+message StartUpgradeRequest {
   string cluster = 1;
-  // A release Cedana Cloud lists, or empty for the one the install names. With a channel, empty
-  // for the channel's newest.
-  string version = 2;
-  // "stable" moves the nodes to each newer stable release once it is published; empty stays on
-  // version.
-  string channel = 3;
+  string version = 2; // of one of ClusterRelease.newer
+  // Upgrade though checkpoints that the cluster can restore now will be too old for the release
+  // (ClusterRelease.checkpoints_after). Without it such an upgrade is refused.
+  bool lose_checkpoints = 3;
 }
 
-message ClusterReleases {
-  string installed = 1; // the release the install names (the Helm chart's helper, or install-release.sh's)
-  string target = 2; // the release picked for the nodes; empty for the install's
-  string channel = 3; // the channel followed, if any
-  // Cedana Cloud's releases, newest first, as it last listed them: kept in the spoke, so they show
-  // and can be picked while Cedana Cloud is away.
-  repeated cloud.v1.Release available = 4;
-  google.protobuf.Timestamp available_as_of = 5; // when Cedana Cloud last listed them
-  string available_error = 6; // why the list is not fresh: Cedana Cloud could not be reached
-  repeated NodeRelease nodes = 7;
-  // What the install sets by hand to another version than the release it names: component name,
-  // or "plugins-image", to the version it sets. A release picked for the nodes replaces them.
-  map<string, string> overrides = 8;
+message CancelUpgradeRequest {
+  string cluster = 1;
 }
 
-message NodeRelease {
-  string node = 1;
-  string release = 2; // the picked release it runs; empty for the install's
-  NodeReleaseState state = 3;
-  int32 workloads = 4; // Cedana workloads running on it, which it waits for before it upgrades
-  int32 gpu_workloads = 5; // of those, the ones using GPUs
-  string message = 6; // why it failed, or how it upgrades instead
+message ClusterRelease {
+  string version = 1; // e.g. v1.2.0; what a pre-release was built from, e.g. a branch
+  bool prerelease = 2; // not one of Cedana's releases
+  // The releases it can move to, newest first, with what is new in each. For a pre-release, the newest
+  // one alone. Kept in the spoke, so they show while Cedana Cloud is away.
+  repeated cloud.v1.Release newer = 3;
+  google.protobuf.Timestamp listed_at = 4; // when Cedana Cloud last listed its releases
+  string list_error = 5; // why the list is not fresh
+  Installer installer = 6;
+  // Why StartUpgrade is refused, in words, and what upgrades the cluster instead: a command, or the
+  // lines to change where Git holds the install. Both empty where StartUpgrade works.
+  string manual = 7;
+  string instructions = 8;
+  // What the install was given apart from the chart's defaults. An upgrade keeps all but the pins.
+  repeated InstallSetting settings = 9;
+  // Where the install pulls Cedana's images from, when that is not Cedana Cloud, and the images an
+  // upgrade to the newest release needs there first.
+  string mirror = 10;
+  repeated string images = 11;
+  int32 nodes = 12; // that Cedana is installed on
+  int32 cluster_nodes = 13; // that the cluster has
+  Upgrade upgrade = 14; // the one running, or the last one
+  RestorabilityCounts checkpoints = 15; // by the release the cluster runs
+  // By each of `newer` whose formats are known, by version.
+  map<string, RestorabilityCounts> checkpoints_after = 16;
 }
 
-enum NodeReleaseState {
-  NODE_RELEASE_STATE_UNSPECIFIED = 0;
-  NODE_RELEASE_STATE_CURRENT = 1; // it runs the cluster's release
-  NODE_RELEASE_STATE_WAITING = 2; // for its Cedana workloads to end: plugins are never replaced under them
-  NODE_RELEASE_STATE_UPGRADING = 3;
-  NODE_RELEASE_STATE_FAILED = 4; // tried again once the release is picked again
-  NODE_RELEASE_STATE_DISCONNECTED = 5; // its helper is not connected
-  NODE_RELEASE_STATE_MANUAL = 6; // it upgrades with its install only, as the nodes of SLURM and a single machine do
+// What installed Cedana in the cluster.
+enum Installer {
+  INSTALLER_UNSPECIFIED = 0;
+  INSTALLER_HELM = 1;
+  INSTALLER_ARGO_CD = 2;
+  INSTALLER_FLUX = 3;
+  INSTALLER_SCRIPT = 4; // Cedana's own, on SLURM and a single machine
+  INSTALLER_OTHER = 5; // Kubernetes manifests applied by something else
+}
+
+message InstallSetting {
+  string name = 1; // as the chart names it, e.g. checkpoint.dir
+  string value = 2; // empty for a secret
+  bool secret = 3;
+  bool pin = 4; // it holds a part of Cedana at a version of its own: an upgrade drops it, since the parts must match
+}
+
+message Upgrade {
+  string from = 1;
+  string to = 2;
+  UpgradeState state = 3;
+  string message = 4; // why it failed or was rolled back
+  string actor = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp finished_at = 7; // unset while it runs
+  int32 operations = 8; // running checkpoints and restores it waits for
+  int32 nodes_ready = 9; // that run the new release and are healthy
+  int32 nodes = 10; // that it waits for: those that were up when it started
+  int64 lost_checkpoints = 11; // that it made too old to restore
+}
+
+enum UpgradeState {
+  UPGRADE_STATE_UNSPECIFIED = 0;
+  UPGRADE_STATE_WAITING = 1; // for running checkpoints and restores to end; nothing has changed
+  UPGRADE_STATE_CHECKING = 2; // that the settings fit the new release; nothing has changed
+  UPGRADE_STATE_UPGRADING = 3; // everything is replaced
+  UPGRADE_STATE_VERIFYING = 4; // that every node comes back healthy
+  UPGRADE_STATE_ROLLING_BACK = 5;
+  UPGRADE_STATE_SUCCEEDED = 6;
+  UPGRADE_STATE_FAILED = 7; // before anything changed, or it could not be rolled back: message says which
+  UPGRADE_STATE_ROLLED_BACK = 8; // it runs what it ran before
+  UPGRADE_STATE_CANCELLED = 9;
 }
 
 message ListUsageHoursRequest {
@@ -293,6 +362,38 @@ message ListNodesResponse {
   int32 ready = 4; // of those, the ready ones
 }
 
+message SummarizeNodesRequest {
+  string cluster = 1;
+}
+
+message NodesSummary {
+  int32 total = 1;
+  repeated StateCount states = 2; // those there are
+  repeated Hardware hardware = 3; // with GPUs first, then the most nodes
+  double cpus = 4; // of all nodes together
+  int64 memory_bytes = 5;
+  int32 gpus = 6;
+  int64 gpu_memory_bytes = 7;
+
+  message StateCount {
+    NodeState state = 1;
+    int32 nodes = 2;
+  }
+  // Nodes with the same GPUs, or without any, of the same instance type.
+  message Hardware {
+    string gpu_model = 1; // empty for nodes without GPUs
+    int32 gpus = 2; // in each node
+    int64 gpu_memory_bytes = 3; // of each GPU
+    string instance_type = 4;
+    string arch = 5;
+    double cpus = 6; // of each node, when all have the same
+    int64 memory_bytes = 7; // of each node, when all have the same
+    int32 nodes = 8;
+    int32 ready = 9;
+    int32 preemptible = 10;
+  }
+}
+
 message GetAccessRequest {
   string cluster = 1;
   string namespace = 2;
@@ -322,6 +423,7 @@ message ListWorkloadsRequest {
   optional bool gpu = 10; // only the workloads that hold a GPU, or that hold none
   ExecutionState state = 11; // only the workloads with an execution in it
   bool restores = 12; // only the workloads whose next execution starts from a checkpoint
+  optional bool checkpointed = 13; // only the workloads with a ready checkpoint, or without one
 }
 
 // Workloads by namespace and name, a page at a time.
@@ -329,6 +431,19 @@ message ListWorkloadsResponse {
   repeated Workload workloads = 1;
   string next_page_token = 2;
   int32 total = 3; // every workload that matches, on every page
+}
+
+message SummarizeWorkloadsRequest {
+  string cluster = 1;
+  string namespace = 2;
+}
+
+message WorkloadsSummary {
+  int32 total = 1;
+  int32 managed = 2; // run under Cedana (see ListWorkloadsRequest.managed)
+  int32 gpu = 3; // hold a GPU
+  int32 checkpointed = 4; // of the managed, those with a ready checkpoint
+  int32 restored = 5; // of the managed, those that run on from a checkpoint
 }
 
 message GetWorkloadRequest {
@@ -349,7 +464,8 @@ message ListCheckpointsRequest {
   CheckpointState state = 9;
   repeated string ids = 10; // only these
   optional bool gpu = 11; // only the checkpoints with GPU state, or without any
-  map<string, string> labels = 12; // only those with all of these labels
+  Restorability restorability = 12;
+  map<string, string> labels = 13; // only those with all of these labels
 }
 
 // Each without its source's spec, which GetCheckpoint has.
@@ -359,6 +475,42 @@ message ListCheckpointsResponse {
   // Every checkpoint that matches, on every page. Set only when the caller may list all of them;
   // unset when the list is filtered to what the caller may get.
   optional int32 total = 3;
+}
+
+message SummarizeCheckpointsRequest {
+  string cluster = 1;
+  string name = 2;
+  string workload_id = 3;
+  string namespace = 4;
+  bool all_sources = 5;
+  string policy = 6;
+  CheckpointState state = 7;
+  optional bool gpu = 8;
+  Restorability restorability = 9;
+}
+
+message CheckpointsSummary {
+  int64 total = 1;
+  int64 size_bytes = 2;
+  int64 restored = 3; // those a workload was restored from at least once, while the spoke keeps its operations
+  google.protobuf.Timestamp newest = 4;
+  repeated Tier tiers = 5; // where their data is, most of it first
+  repeated WorkloadCheckpoints workloads = 6; // the 10 whose checkpoints take the most
+  RestorabilityCounts restorability = 7; // by the release the cluster runs
+
+  message Tier {
+    StorageTier tier = 1;
+    int64 checkpoints = 2;
+    int64 size_bytes = 3;
+  }
+  message WorkloadCheckpoints {
+    string workload_id = 1; // empty when several of the name, one after the other, had them
+    string namespace = 2;
+    string name = 3;
+    int64 checkpoints = 4;
+    int64 size_bytes = 5;
+    google.protobuf.Timestamp newest = 6;
+  }
 }
 
 message GetCheckpointRequest {
@@ -382,7 +534,7 @@ message CheckpointRequest {
   // Refuse unless this is still the workload's running execution.
   string execution_id = 5;
   string checkpoint_name = 6; // empty for the workload's own, if its settings name one
-  string storage = 7; // empty for the workload's or cluster's default
+  string checkpoint_dir = 7; // empty for the workload's or the cluster's own
   map<string, string> options = 8; // CRIU options, by name
   // Kept with the checkpoint, to find it by: at most 32, keys and values of at most 63 characters.
   map<string, string> labels = 9;
@@ -419,6 +571,67 @@ message ListOperationsResponse {
   // Every operation that matches, on every page. Set only when the caller may list all of them;
   // unset when the list is filtered to what the caller may get.
   optional int32 total = 3;
+}
+
+message SummarizeOperationsRequest {
+  string cluster = 1;
+  OperationKind kind = 2;
+  OperationState state = 3;
+  string workload_id = 4;
+  string checkpoint_id = 5;
+  string namespace = 6;
+  Trigger trigger = 7;
+  string policy = 8;
+  string node = 9;
+  optional bool gpu = 10;
+  // Operations started from start up to, not including, end: the last 7 days when unset.
+  google.protobuf.Timestamp start_time = 11;
+  google.protobuf.Timestamp end_time = 12;
+  int32 buckets = 13; // how many parts to count the time in; 60 when unset, 200 at most
+}
+
+message OperationsSummary {
+  repeated KindSummary kinds = 1; // those there are: checkpoints, then restores
+  repeated FailureCount failures = 2; // the most first; restores that started fresh included
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  // The operations over that time, in equal parts, earliest first; parts without any are left out.
+  repeated Bucket buckets = 5;
+
+  // How operations ended.
+  message Outcomes {
+    int64 succeeded = 1;
+    int64 failed = 2; // timed out included
+    int64 started_fresh = 3; // restores that failed, whose workload the runtime started fresh instead
+    int64 unconfirmed = 4;
+    int64 cancelled = 5;
+    int64 running = 6;
+  }
+  message KindSummary {
+    OperationKind kind = 1;
+    Outcomes outcomes = 2;
+    // Of those that succeeded.
+    google.protobuf.Duration median = 3;
+    google.protobuf.Duration p95 = 4;
+    google.protobuf.Duration resumed = 5; // of all together (see Operation.resumed)
+    // Of the last 1000, in the order they run: the time each took itself, without the stages within it.
+    repeated StageTime stages = 6;
+  }
+  message StageTime {
+    string name = 1;
+    google.protobuf.Duration median = 2;
+    google.protobuf.Duration p95 = 3;
+  }
+  message FailureCount {
+    OperationKind kind = 1;
+    FailureReason reason = 2;
+    int64 count = 3;
+  }
+  message Bucket {
+    google.protobuf.Timestamp start = 1;
+    Outcomes checkpoints = 2;
+    Outcomes restores = 3;
+  }
 }
 
 message GetOperationRequest {

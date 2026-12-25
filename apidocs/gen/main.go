@@ -57,10 +57,10 @@ func main() {
 		description: "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\n" +
 			"A cluster's spoke serves it for that cluster, which it also answers for under the name `local`. " +
 			"An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\n" +
-			"Every call carries a bearer token. At a gateway it is the token of a signed-in person. At a spoke it is the cluster's own: " +
-			"a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), " +
+			"Every call carries a bearer token. At a gateway it is an access key, which people create in the UI under Settings, or the token of a signed-in person. At a spoke it is the cluster's own: " +
+			"a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), which works once, " +
 			"or a session on a single machine (`cedana machine session`).\n\n" +
-			"```sh\ncurl \"$URL/v1/clusters/local/operations\" -H \"Authorization: Bearer $TOKEN\"\n```\n\n" +
+			"```sh\ncurl \"$URL/v1/clusters\" -H \"Authorization: Bearer $TOKEN\"\n```\n\n" +
 			"The spoke then checks what that user may do with the " +
 			"cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\n" +
 			"Lists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
@@ -71,11 +71,12 @@ func main() {
 	})
 	write("cloud.json", merged(out("cloud/v1/*.json")), page{
 		title: "Cedana Cloud API",
-		description: "What Cedana Cloud keeps of an organization: its people, the clusters it enrolled, and their usage.\n\n" +
-			"**Organizations** is for the organization's people, with the token they are signed in to the UI with. " +
-			"The rest is what the clusters themselves call, with the credential they got when they enrolled.",
+		description: "What Cedana Cloud keeps of an organization: its people, their access keys, the clusters it enrolled, and their usage.\n\n" +
+			"**Organizations** and **AccessKeys** are for the organization's people, with the token they are signed in to the UI with. " +
+			"**Logins** is how a machine gets an access key of its own (`cedana login`). " +
+			"The rest is what the clusters themselves call, with the credential they got when they enrolled, and a machine with its access key: Registry and Storage.",
 		groups: [][]string{
-			{"For people", "Organizations"},
+			{"For people", "Organizations", "AccessKeys", "Logins"},
 			{"For clusters", "Enrollment", "Reporting", "Registry", "Storage"},
 		},
 		tags: map[string]string{"Reporting_ListUsage": "Organizations"},
@@ -85,7 +86,7 @@ func main() {
 // parameters says what a parameter most calls take is, where its field has no comment.
 var parameters = map[string]string{
 	"cluster":     "The cluster's id. At its own spoke, `local` too.",
-	"pageSize":    "How many to answer at most; 100 when unset.",
+	"pageSize":    "How many to answer at most: 100 when unset or over 500.",
 	"pageToken":   "The `nextPageToken` of the page before; empty for the first.",
 	"namespace":   "A Kubernetes namespace, a SLURM account, or a Unix user on a single machine.",
 	"workloadId":  "The workload's id, as ListWorkloads gives it.",

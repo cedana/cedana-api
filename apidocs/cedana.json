@@ -4,12 +4,28 @@
    "cloud.v1.Release": {
     "description": "A Cedana release: a version of cedana, whose own files carry that version, and the version of each other component made to go with it.",
     "properties": {
+     "chart": {
+      "description": "the version of its Helm chart; empty for a release without one",
+      "type": "string"
+     },
      "components": {
       "additionalProperties": {
        "type": "string"
       },
       "description": "By component: criu, gpu, streamer, oci-runtime, and the images' propagator, ui, switchyard, csx.",
       "type": "object"
+     },
+     "formats": {
+      "additionalProperties": {
+       "format": "int64",
+       "type": "integer"
+      },
+      "description": "The format of what it writes into checkpoints, by component: cedana, criu, gpu. It reads those of up to 4 before.",
+      "type": "object"
+     },
+     "notes": {
+      "description": "what is new in it, in Markdown",
+      "type": "string"
      },
      "publishedAt": {
       "description": "set by Cedana Cloud",
@@ -190,7 +206,7 @@
       "type": "string"
      },
      "parentId": {
-      "description": "for a delta checkpoint",
+      "description": "always empty: a delta's is the fact \"parent\" of its \"gpu\" part",
       "type": "string"
      },
      "parts": {
@@ -203,6 +219,10 @@
      "policy": {
       "description": "the policy that had it written, as an operation names it; its retention applies",
       "type": "string"
+     },
+     "restorability": {
+      "$ref": "#/components/schemas/propagator.v1.Restorability",
+      "description": "by the release of Cedana the cluster runs"
      },
      "sizeBytes": {
       "format": "int64",
@@ -234,6 +254,7 @@
       "type": "string"
      },
      "organizationId": {
+      "description": "always empty",
       "type": "string"
      },
      "spec": {
@@ -257,6 +278,89 @@
      "CHECKPOINT_STATE_DELETED"
     ],
     "type": "string"
+   },
+   "propagator.v1.CheckpointsSummary": {
+    "properties": {
+     "newest": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "restorability": {
+      "$ref": "#/components/schemas/propagator.v1.RestorabilityCounts",
+      "description": "by the release the cluster runs"
+     },
+     "restored": {
+      "description": "those a workload was restored from at least once, while the spoke keeps its operations",
+      "format": "int64",
+      "type": "string"
+     },
+     "sizeBytes": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tiers": {
+      "description": "where their data is, most of it first",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.CheckpointsSummary.Tier"
+      },
+      "type": "array"
+     },
+     "total": {
+      "format": "int64",
+      "type": "string"
+     },
+     "workloads": {
+      "description": "the 10 whose checkpoints take the most",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.CheckpointsSummary.WorkloadCheckpoints"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.CheckpointsSummary.Tier": {
+    "properties": {
+     "checkpoints": {
+      "format": "int64",
+      "type": "string"
+     },
+     "sizeBytes": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tier": {
+      "$ref": "#/components/schemas/propagator.v1.StorageTier"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.CheckpointsSummary.WorkloadCheckpoints": {
+    "properties": {
+     "checkpoints": {
+      "format": "int64",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "newest": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "sizeBytes": {
+      "format": "int64",
+      "type": "string"
+     },
+     "workloadId": {
+      "description": "empty when several of the name, one after the other, had them",
+      "type": "string"
+     }
+    },
+    "type": "object"
    },
    "propagator.v1.Cluster": {
     "properties": {
@@ -318,47 +422,82 @@
     ],
     "type": "string"
    },
-   "propagator.v1.ClusterReleases": {
+   "propagator.v1.ClusterRelease": {
     "properties": {
-     "available": {
-      "description": "Cedana Cloud's releases, newest first, as it last listed them: kept in the spoke, so they show and can be picked while Cedana Cloud is away.",
+     "checkpoints": {
+      "$ref": "#/components/schemas/propagator.v1.RestorabilityCounts",
+      "description": "by the release the cluster runs"
+     },
+     "checkpointsAfter": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/propagator.v1.RestorabilityCounts"
+      },
+      "description": "By each of `newer` whose formats are known, by version.",
+      "type": "object"
+     },
+     "clusterNodes": {
+      "description": "that the cluster has",
+      "format": "int32",
+      "type": "integer"
+     },
+     "images": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "installer": {
+      "$ref": "#/components/schemas/propagator.v1.Installer"
+     },
+     "instructions": {
+      "type": "string"
+     },
+     "listError": {
+      "description": "why the list is not fresh",
+      "type": "string"
+     },
+     "listedAt": {
+      "description": "when Cedana Cloud last listed its releases",
+      "format": "date-time",
+      "type": "string"
+     },
+     "manual": {
+      "description": "Why StartUpgrade is refused, in words, and what upgrades the cluster instead: a command, or the lines to change where Git holds the install. Both empty where StartUpgrade works.",
+      "type": "string"
+     },
+     "mirror": {
+      "description": "Where the install pulls Cedana's images from, when that is not Cedana Cloud, and the images an upgrade to the newest release needs there first.",
+      "type": "string"
+     },
+     "newer": {
+      "description": "The releases it can move to, newest first, with what is new in each. For a pre-release, the newest one alone. Kept in the spoke, so they show while Cedana Cloud is away.",
       "items": {
        "$ref": "#/components/schemas/cloud.v1.Release"
       },
       "type": "array"
      },
-     "availableAsOf": {
-      "description": "when Cedana Cloud last listed them",
-      "format": "date-time",
-      "type": "string"
-     },
-     "availableError": {
-      "description": "why the list is not fresh: Cedana Cloud could not be reached",
-      "type": "string"
-     },
-     "channel": {
-      "description": "the channel followed, if any",
-      "type": "string"
-     },
-     "installed": {
-      "description": "the release the install names (the Helm chart's helper, or install-release.sh's)",
-      "type": "string"
-     },
      "nodes": {
+      "description": "that Cedana is installed on",
+      "format": "int32",
+      "type": "integer"
+     },
+     "prerelease": {
+      "description": "not one of Cedana's releases",
+      "type": "boolean"
+     },
+     "settings": {
+      "description": "What the install was given apart from the chart's defaults. An upgrade keeps all but the pins.",
       "items": {
-       "$ref": "#/components/schemas/propagator.v1.NodeRelease"
+       "$ref": "#/components/schemas/propagator.v1.InstallSetting"
       },
       "type": "array"
      },
-     "overrides": {
-      "additionalProperties": {
-       "type": "string"
-      },
-      "description": "What the install sets by hand to another version than the release it names: component name, or \"plugins-image\", to the version it sets. A release picked for the nodes replaces them.",
-      "type": "object"
+     "upgrade": {
+      "$ref": "#/components/schemas/propagator.v1.Upgrade",
+      "description": "the one running, or the last one"
      },
-     "target": {
-      "description": "the release picked for the nodes; empty for the install's",
+     "version": {
+      "description": "e.g. v1.2.0; what a pre-release was built from, e.g. a branch",
       "type": "string"
      }
     },
@@ -455,6 +594,40 @@
     ],
     "type": "string"
    },
+   "propagator.v1.ExecutionsSummary": {
+    "description": "A workload's current executions, counted.",
+    "properties": {
+     "gpus": {
+      "description": "held between them",
+      "format": "int32",
+      "type": "integer"
+     },
+     "states": {
+      "description": "those there are, by state",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.ExecutionsSummary.State"
+      },
+      "type": "array"
+     },
+     "total": {
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.ExecutionsSummary.State": {
+    "properties": {
+     "executions": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.ExecutionState"
+     }
+    },
+    "type": "object"
+   },
    "propagator.v1.Fact": {
     "properties": {
      "values": {
@@ -467,6 +640,7 @@
     "type": "object"
    },
    "propagator.v1.FailureReason": {
+    "description": "Why an operation failed. Those it names no cause for are INTERNAL, with the cause in Operation.message. What the API refuses before there is an operation, such as an incompatible checkpoint or a workload with another operation running, is the call's own error, and has none of these.",
     "enum": [
      "FAILURE_REASON_UNSPECIFIED",
      "FAILURE_REASON_NOT_FOUND",
@@ -527,6 +701,38 @@
      }
     },
     "type": "object"
+   },
+   "propagator.v1.InstallSetting": {
+    "properties": {
+     "name": {
+      "description": "as the chart names it, e.g. checkpoint.dir",
+      "type": "string"
+     },
+     "pin": {
+      "description": "it holds a part of Cedana at a version of its own: an upgrade drops it, since the parts must match",
+      "type": "boolean"
+     },
+     "secret": {
+      "type": "boolean"
+     },
+     "value": {
+      "description": "empty for a secret",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.Installer": {
+    "description": "What installed Cedana in the cluster.",
+    "enum": [
+     "INSTALLER_UNSPECIFIED",
+     "INSTALLER_HELM",
+     "INSTALLER_ARGO_CD",
+     "INSTALLER_FLUX",
+     "INSTALLER_SCRIPT",
+     "INSTALLER_OTHER"
+    ],
+    "type": "string"
    },
    "propagator.v1.ListCheckpointsResponse": {
     "description": "Each without its source's spec, which GetCheckpoint has.",
@@ -839,6 +1045,11 @@
      "clusterId": {
       "type": "string"
      },
+     "cpus": {
+      "description": "as its scheduler counts them: cores, or threads",
+      "format": "double",
+      "type": "number"
+     },
      "gpus": {
       "items": {
        "$ref": "#/components/schemas/propagator.v1.Gpu"
@@ -861,6 +1072,10 @@
      "leaving": {
       "description": "being drained or reclaimed: cordoned, or tainted for removal",
       "type": "boolean"
+     },
+     "memoryBytes": {
+      "format": "int64",
+      "type": "string"
      },
      "name": {
       "type": "string"
@@ -947,47 +1162,6 @@
     },
     "type": "object"
    },
-   "propagator.v1.NodeRelease": {
-    "properties": {
-     "gpuWorkloads": {
-      "description": "of those, the ones using GPUs",
-      "format": "int32",
-      "type": "integer"
-     },
-     "message": {
-      "description": "why it failed, or how it upgrades instead",
-      "type": "string"
-     },
-     "node": {
-      "type": "string"
-     },
-     "release": {
-      "description": "the picked release it runs; empty for the install's",
-      "type": "string"
-     },
-     "state": {
-      "$ref": "#/components/schemas/propagator.v1.NodeReleaseState"
-     },
-     "workloads": {
-      "description": "Cedana workloads running on it, which it waits for before it upgrades",
-      "format": "int32",
-      "type": "integer"
-     }
-    },
-    "type": "object"
-   },
-   "propagator.v1.NodeReleaseState": {
-    "enum": [
-     "NODE_RELEASE_STATE_UNSPECIFIED",
-     "NODE_RELEASE_STATE_CURRENT",
-     "NODE_RELEASE_STATE_WAITING",
-     "NODE_RELEASE_STATE_UPGRADING",
-     "NODE_RELEASE_STATE_FAILED",
-     "NODE_RELEASE_STATE_DISCONNECTED",
-     "NODE_RELEASE_STATE_MANUAL"
-    ],
-    "type": "string"
-   },
    "propagator.v1.NodeState": {
     "description": "Whether Cedana can work on a node.",
     "enum": [
@@ -998,6 +1172,106 @@
      "NODE_STATE_STARTING"
     ],
     "type": "string"
+   },
+   "propagator.v1.NodesSummary": {
+    "properties": {
+     "cpus": {
+      "description": "of all nodes together",
+      "format": "double",
+      "type": "number"
+     },
+     "gpuMemoryBytes": {
+      "format": "int64",
+      "type": "string"
+     },
+     "gpus": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "hardware": {
+      "description": "with GPUs first, then the most nodes",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.NodesSummary.Hardware"
+      },
+      "type": "array"
+     },
+     "memoryBytes": {
+      "format": "int64",
+      "type": "string"
+     },
+     "states": {
+      "description": "those there are",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.NodesSummary.StateCount"
+      },
+      "type": "array"
+     },
+     "total": {
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.NodesSummary.Hardware": {
+    "description": "Nodes with the same GPUs, or without any, of the same instance type.",
+    "properties": {
+     "arch": {
+      "type": "string"
+     },
+     "cpus": {
+      "description": "of each node, when all have the same",
+      "format": "double",
+      "type": "number"
+     },
+     "gpuMemoryBytes": {
+      "description": "of each GPU",
+      "format": "int64",
+      "type": "string"
+     },
+     "gpuModel": {
+      "description": "empty for nodes without GPUs",
+      "type": "string"
+     },
+     "gpus": {
+      "description": "in each node",
+      "format": "int32",
+      "type": "integer"
+     },
+     "instanceType": {
+      "type": "string"
+     },
+     "memoryBytes": {
+      "description": "of each node, when all have the same",
+      "format": "int64",
+      "type": "string"
+     },
+     "nodes": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "preemptible": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "ready": {
+      "format": "int32",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.NodesSummary.StateCount": {
+    "properties": {
+     "nodes": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.NodeState"
+     }
+    },
+    "type": "object"
    },
    "propagator.v1.Operation": {
     "description": "One checkpoint or restore, of a whole workload execution. Its id ties together the stages, the checkpoint manifest, logs and traces. Every operation ends: succeeded, failed, cancelled, timed out or unconfirmed.",
@@ -1056,6 +1330,10 @@
       "description": "when a policy triggered it",
       "type": "string"
      },
+     "resumed": {
+      "description": "A restore: how long the workload had run when its checkpoint was taken, the runs it was itself restored from included, as far as they are known. The work it did not have to do again.",
+      "type": "string"
+     },
      "stages": {
       "items": {
        "$ref": "#/components/schemas/propagator.v1.Stage"
@@ -1105,8 +1383,147 @@
     ],
     "type": "string"
    },
+   "propagator.v1.OperationsSummary": {
+    "properties": {
+     "buckets": {
+      "description": "The operations over that time, in equal parts, earliest first; parts without any are left out.",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.OperationsSummary.Bucket"
+      },
+      "type": "array"
+     },
+     "endTime": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "failures": {
+      "description": "the most first; restores that started fresh included",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.OperationsSummary.FailureCount"
+      },
+      "type": "array"
+     },
+     "kinds": {
+      "description": "those there are: checkpoints, then restores",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.OperationsSummary.KindSummary"
+      },
+      "type": "array"
+     },
+     "startTime": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.OperationsSummary.Bucket": {
+    "properties": {
+     "checkpoints": {
+      "$ref": "#/components/schemas/propagator.v1.OperationsSummary.Outcomes"
+     },
+     "restores": {
+      "$ref": "#/components/schemas/propagator.v1.OperationsSummary.Outcomes"
+     },
+     "start": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.OperationsSummary.FailureCount": {
+    "properties": {
+     "count": {
+      "format": "int64",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/propagator.v1.OperationKind"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/propagator.v1.FailureReason"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.OperationsSummary.KindSummary": {
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/propagator.v1.OperationKind"
+     },
+     "median": {
+      "description": "Of those that succeeded.",
+      "type": "string"
+     },
+     "outcomes": {
+      "$ref": "#/components/schemas/propagator.v1.OperationsSummary.Outcomes"
+     },
+     "p95": {
+      "type": "string"
+     },
+     "resumed": {
+      "description": "of all together (see Operation.resumed)",
+      "type": "string"
+     },
+     "stages": {
+      "description": "Of the last 1000, in the order they run: the time each took itself, without the stages within it.",
+      "items": {
+       "$ref": "#/components/schemas/propagator.v1.OperationsSummary.StageTime"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.OperationsSummary.Outcomes": {
+    "description": "How operations ended.",
+    "properties": {
+     "cancelled": {
+      "format": "int64",
+      "type": "string"
+     },
+     "failed": {
+      "description": "timed out included",
+      "format": "int64",
+      "type": "string"
+     },
+     "running": {
+      "format": "int64",
+      "type": "string"
+     },
+     "startedFresh": {
+      "description": "restores that failed, whose workload the runtime started fresh instead",
+      "format": "int64",
+      "type": "string"
+     },
+     "succeeded": {
+      "format": "int64",
+      "type": "string"
+     },
+     "unconfirmed": {
+      "format": "int64",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.OperationsSummary.StageTime": {
+    "properties": {
+     "median": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "p95": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "propagator.v1.Part": {
-    "description": "One component's part of a checkpoint (\"cedana\", \"criu\", \"gpu\", a plugin), or that component on a node. A restore compares each part of the checkpoint with the same component on the node, before it touches anything.",
+    "description": "One component's part of a checkpoint (\"cedana\", \"criu\", \"gpu\" or \"streamer\"), or that component on a node. A restore compares each part of the checkpoint with the same component on the node, before it touches anything.",
     "properties": {
      "facts": {
       "additionalProperties": {
@@ -1225,6 +1642,45 @@
      },
      "preemption": {
       "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.Restorability": {
+    "description": "Whether a release of Cedana can still restore a checkpoint. Every release reads the last five formats of each part, and formats change now and then, not with every release. What else a restore depends on, such as a node's CPU, is in Compatibility.",
+    "enum": [
+     "RESTORABILITY_UNSPECIFIED",
+     "RESTORABILITY_RESTORABLE",
+     "RESTORABILITY_EXPIRING",
+     "RESTORABILITY_TOO_OLD",
+     "RESTORABILITY_TOO_NEW"
+    ],
+    "type": "string"
+   },
+   "propagator.v1.RestorabilityCounts": {
+    "description": "How many of a cluster's checkpoints a release can restore.",
+    "properties": {
+     "expiring": {
+      "description": "restorable still, and not among those",
+      "format": "int64",
+      "type": "string"
+     },
+     "restorable": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tooNew": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tooOld": {
+      "format": "int64",
+      "type": "string"
+     },
+     "tooOldBytes": {
+      "description": "what those too old take in storage",
+      "format": "int64",
+      "type": "string"
      }
     },
     "type": "object"
@@ -1499,6 +1955,71 @@
     ],
     "type": "string"
    },
+   "propagator.v1.Upgrade": {
+    "properties": {
+     "actor": {
+      "type": "string"
+     },
+     "finishedAt": {
+      "description": "unset while it runs",
+      "format": "date-time",
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "lostCheckpoints": {
+      "description": "that it made too old to restore",
+      "format": "int64",
+      "type": "string"
+     },
+     "message": {
+      "description": "why it failed or was rolled back",
+      "type": "string"
+     },
+     "nodes": {
+      "description": "that it waits for: those that were up when it started",
+      "format": "int32",
+      "type": "integer"
+     },
+     "nodesReady": {
+      "description": "that run the new release and are healthy",
+      "format": "int32",
+      "type": "integer"
+     },
+     "operations": {
+      "description": "running checkpoints and restores it waits for",
+      "format": "int32",
+      "type": "integer"
+     },
+     "startedAt": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/propagator.v1.UpgradeState"
+     },
+     "to": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.UpgradeState": {
+    "enum": [
+     "UPGRADE_STATE_UNSPECIFIED",
+     "UPGRADE_STATE_WAITING",
+     "UPGRADE_STATE_CHECKING",
+     "UPGRADE_STATE_UPGRADING",
+     "UPGRADE_STATE_VERIFYING",
+     "UPGRADE_STATE_ROLLING_BACK",
+     "UPGRADE_STATE_SUCCEEDED",
+     "UPGRADE_STATE_FAILED",
+     "UPGRADE_STATE_ROLLED_BACK",
+     "UPGRADE_STATE_CANCELLED"
+    ],
+    "type": "string"
+   },
    "propagator.v1.UsageHour": {
     "properties": {
      "hour": {
@@ -1518,7 +2039,7 @@
       "type": "string"
      },
      "executions": {
-      "description": "current ones; history comes from operations",
+      "description": "Current ones; history comes from operations. In a list, at most 10 of each workload's, those that failed or wait first: a workload may have one on every node.",
       "items": {
        "$ref": "#/components/schemas/propagator.v1.Execution"
       },
@@ -1555,6 +2076,10 @@
      },
      "settings": {
       "$ref": "#/components/schemas/propagator.v1.WorkloadSettings"
+     },
+     "summary": {
+      "$ref": "#/components/schemas/propagator.v1.ExecutionsSummary",
+      "description": "of all of them"
      }
     },
     "type": "object"
@@ -1562,6 +2087,10 @@
    "propagator.v1.WorkloadSettings": {
     "description": "Per-workload settings, set on the workload itself: cedana.ai/* annotations on Kubernetes, and sbatch's --cedana-checkpoint on SLURM, which the spoke hears from the job's node once it runs.",
     "properties": {
+     "checkpointDir": {
+      "description": "where its checkpoints go, e.g. \"s3://bucket/prefix\"; empty for the cluster's own",
+      "type": "string"
+     },
      "checkpointName": {
       "description": "a new execution restores from the latest ready checkpoint of this name",
       "type": "string"
@@ -1571,10 +2100,35 @@
        "type": "string"
       },
       "type": "object"
+     }
+    },
+    "type": "object"
+   },
+   "propagator.v1.WorkloadsSummary": {
+    "properties": {
+     "checkpointed": {
+      "description": "of the managed, those with a ready checkpoint",
+      "format": "int32",
+      "type": "integer"
      },
-     "storage": {
-      "description": "where its checkpoints go, e.g. \"s3://bucket/prefix\"; empty for the cluster default",
-      "type": "string"
+     "gpu": {
+      "description": "hold a GPU",
+      "format": "int32",
+      "type": "integer"
+     },
+     "managed": {
+      "description": "run under Cedana (see ListWorkloadsRequest.managed)",
+      "format": "int32",
+      "type": "integer"
+     },
+     "restored": {
+      "description": "of the managed, those that run on from a checkpoint",
+      "format": "int32",
+      "type": "integer"
+     },
+     "total": {
+      "format": "int32",
+      "type": "integer"
      }
     },
     "type": "object"
@@ -4063,7 +4617,7 @@
   }
  },
  "info": {
-  "description": "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\nA cluster's spoke serves it for that cluster, which it also answers for under the name `local`. An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\nEvery call carries a bearer token. At a gateway it is the token of a signed-in person. At a spoke it is the cluster's own: a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), or a session on a single machine (`cedana machine session`).\n\n```sh\ncurl \"$URL/v1/clusters/local/operations\" -H \"Authorization: Bearer $TOKEN\"\n```\n\nThe spoke then checks what that user may do with the cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\nLists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
+  "description": "The API of a Cedana cluster: its workloads, checkpoints, restores and policies.\n\nA cluster's spoke serves it for that cluster, which it also answers for under the name `local`. An organization's gateway serves it, at the address its people open the UI, for every cluster the organization enrolled.\n\nEvery call carries a bearer token. At a gateway it is an access key, which people create in the UI under Settings, or the token of a signed-in person. At a spoke it is the cluster's own: a Kubernetes token (`kubectl create token <service account>`), a MUNGE credential on SLURM (`munge -s cedana-spoke`), which works once, or a session on a single machine (`cedana machine session`).\n\n```sh\ncurl \"$URL/v1/clusters\" -H \"Authorization: Bearer $TOKEN\"\n```\n\nThe spoke then checks what that user may do with the cluster's own authorization, Kubernetes RBAC on the API group `cedana.ai` or Unix identity, and `GetAccess` lists it.\n\nLists come a page at a time: pass `nextPageToken` back as `pageToken`. An error is `{\"code\", \"message\", \"details\"}`, with a gRPC status code.",
   "title": "Cedana API",
   "version": "v1"
  },
@@ -4291,7 +4845,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -4339,6 +4893,13 @@
       "name": "gpu",
       "schema": {
        "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "restorability",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.Restorability"
       }
      },
      {
@@ -4588,6 +5149,107 @@
     ]
    }
   },
+  "/v1/clusters/{cluster}/checkpoints:summary": {
+   "get": {
+    "description": "The filters are ListCheckpoints's. Needs \"list checkpoints\": in the namespace when one is named, else across the cluster.",
+    "operationId": "Checkpoints_SummarizeCheckpoints",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "The workload's id, as ListWorkloads gives it.",
+      "in": "query",
+      "name": "workloadId",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "A Kubernetes namespace, a SLURM account, or a Unix user on a single machine.",
+      "in": "query",
+      "name": "namespace",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "allSources",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "policy",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.CheckpointState"
+      }
+     },
+     {
+      "in": "query",
+      "name": "gpu",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "restorability",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.Restorability"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.CheckpointsSummary"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Counts the checkpoints and what they take, by where they are and by workload",
+    "tags": [
+     "Checkpoints"
+    ]
+   }
+  },
   "/v1/clusters/{cluster}/consumers": {
    "get": {
     "operationId": "Consumers_ListConsumers",
@@ -4825,6 +5487,7 @@
   },
   "/v1/clusters/{cluster}/contracts:stats": {
    "get": {
+    "description": "Over the last 7 days at most.",
     "operationId": "Contracts_ListContractStats",
     "parameters": [
      {
@@ -4943,6 +5606,7 @@
   },
   "/v1/clusters/{cluster}/flows": {
    "get": {
+    "description": "Over the last 7 days at most.",
     "operationId": "Traffic_ListFlows",
     "parameters": [
      {
@@ -5862,6 +6526,7 @@
   },
   "/v1/clusters/{cluster}/model-operations": {
    "get": {
+    "description": "Those of the last 7 days when hours is 0 or over 2160 (90 days).",
     "operationId": "Fleet_ListModelOperations",
     "parameters": [
      {
@@ -5911,7 +6576,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Lists the checkpoints and restores of models, newest first (168 hours when 0)",
+    "summary": "Lists the checkpoints and restores of models, newest first",
     "tags": [
      "Fleet"
     ]
@@ -7200,7 +7865,7 @@
   },
   "/v1/clusters/{cluster}/nodes": {
    "get": {
-    "description": "Needs \"list nodes\".",
+    "description": "On Kubernetes, those Cedana's helper is on; on SLURM, every compute node. Needs \"list nodes\".",
     "operationId": "Clusters_ListNodes",
     "parameters": [
      {
@@ -7213,7 +7878,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -7294,7 +7959,50 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Lists the nodes that run Cedana, by name",
+    "summary": "Lists the nodes, by name",
+    "tags": [
+     "Clusters"
+    ]
+   }
+  },
+  "/v1/clusters/{cluster}/nodes:summary": {
+   "get": {
+    "description": "Needs \"list nodes\".",
+    "operationId": "Clusters_SummarizeNodes",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.NodesSummary"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Counts the nodes by state, and by what hardware they are",
     "tags": [
      "Clusters"
     ]
@@ -7352,7 +8060,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -7620,6 +8328,10 @@
       "application/json": {
        "schema": {
         "properties": {
+         "checkpointDir": {
+          "description": "empty for the workload's or the cluster's own",
+          "type": "string"
+         },
          "checkpointName": {
           "description": "empty for the workload's own, if its settings name one",
           "type": "string"
@@ -7647,10 +8359,6 @@
           },
           "description": "CRIU options, by name",
           "type": "object"
-         },
-         "storage": {
-          "description": "empty for the workload's or cluster's default",
-          "type": "string"
          },
          "workloadId": {
           "description": "The workload, by id or by namespace and name. The spoke resolves it against the live cluster.",
@@ -7756,6 +8464,140 @@
      }
     },
     "summary": "Starts a restore from a checkpoint",
+    "tags": [
+     "Operations"
+    ]
+   }
+  },
+  "/v1/clusters/{cluster}/operations:summary": {
+   "get": {
+    "description": "The filters are ListOperations's. Needs \"list operations\": in the namespace when one is named, else across the cluster.",
+    "operationId": "Operations_SummarizeOperations",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.OperationKind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.OperationState"
+      }
+     },
+     {
+      "description": "The workload's id, as ListWorkloads gives it.",
+      "in": "query",
+      "name": "workloadId",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "checkpointId",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "A Kubernetes namespace, a SLURM account, or a Unix user on a single machine.",
+      "in": "query",
+      "name": "namespace",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "trigger",
+      "schema": {
+       "$ref": "#/components/schemas/propagator.v1.Trigger"
+      }
+     },
+     {
+      "in": "query",
+      "name": "policy",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "node",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "gpu",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "description": "Operations started from start up to, not including, end: the last 7 days when unset.",
+      "in": "query",
+      "name": "startTime",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "endTime",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "description": "how many parts to count the time in; 60 when unset, 200 at most",
+      "in": "query",
+      "name": "buckets",
+      "schema": {
+       "format": "int32",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.OperationsSummary"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Sums up the operations of a time: how they ended, how long they took, why they failed",
     "tags": [
      "Operations"
     ]
@@ -8014,10 +8856,10 @@
     ]
    }
   },
-  "/v1/clusters/{cluster}/releases": {
+  "/v1/clusters/{cluster}/release": {
    "get": {
     "description": "Needs \"get releases\".",
-    "operationId": "Releases_GetReleases",
+    "operationId": "Releases_GetRelease",
     "parameters": [
      {
       "description": "The cluster's id. At its own spoke, `local` too.",
@@ -8034,7 +8876,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/propagator.v1.ClusterReleases"
+         "$ref": "#/components/schemas/propagator.v1.ClusterRelease"
         }
        }
       },
@@ -8051,14 +8893,59 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Returns the release picked for the nodes, those to pick from, and each node's progress",
+    "summary": "Returns the release the cluster runs, the newer ones there are, and how the upgrade to one goes",
     "tags": [
      "Releases"
     ]
-   },
+   }
+  },
+  "/v1/clusters/{cluster}/release:cancelUpgrade": {
    "post": {
     "description": "Needs \"update releases\".",
-    "operationId": "Releases_SetRelease",
+    "operationId": "Releases_CancelUpgrade",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.ClusterRelease"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Cancels an upgrade that still waits: once it changes the cluster, it ends by itself",
+    "tags": [
+     "Releases"
+    ]
+   }
+  },
+  "/v1/clusters/{cluster}/release:upgrade": {
+   "post": {
+    "description": "A job in the cluster runs the Helm upgrade, with the settings the install has: it waits for running checkpoints and restores, checks that the settings still fit before it changes anything, and rolls back when a node does not come up healthy. Refused where ClusterRelease.manual says why. Needs \"update releases\".",
+    "operationId": "Releases_StartUpgrade",
     "parameters": [
      {
       "description": "The cluster's id. At its own spoke, `local` too.",
@@ -8075,12 +8962,12 @@
       "application/json": {
        "schema": {
         "properties": {
-         "channel": {
-          "description": "\"stable\" moves the nodes to each newer stable release once it is published; empty stays on version.",
-          "type": "string"
+         "loseCheckpoints": {
+          "description": "Upgrade though checkpoints that the cluster can restore now will be too old for the release (ClusterRelease.checkpoints_after). Without it such an upgrade is refused.",
+          "type": "boolean"
          },
          "version": {
-          "description": "A release Cedana Cloud lists, or empty for the one the install names. With a channel, empty for the channel's newest.",
+          "description": "of one of ClusterRelease.newer",
           "type": "string"
          }
         },
@@ -8095,7 +8982,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/propagator.v1.ClusterReleases"
+         "$ref": "#/components/schemas/propagator.v1.ClusterRelease"
         }
        }
       },
@@ -8112,7 +8999,7 @@
       "description": "An unexpected error response."
      }
     },
-    "summary": "Picks the release the nodes run, or a channel to follow",
+    "summary": "Upgrades the cluster to a release",
     "tags": [
      "Releases"
     ]
@@ -9026,7 +9913,7 @@
       }
      },
      {
-      "description": "How many to answer at most; 100 when unset.",
+      "description": "How many to answer at most: 100 when unset or over 500.",
       "in": "query",
       "name": "pageSize",
       "schema": {
@@ -9097,6 +9984,14 @@
       "description": "only the workloads whose next execution starts from a checkpoint",
       "in": "query",
       "name": "restores",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "description": "only the workloads with a ready checkpoint, or without one",
+      "in": "query",
+      "name": "checkpointed",
       "schema": {
        "type": "boolean"
       }
@@ -9180,6 +10075,57 @@
      "Workloads"
     ]
    }
+  },
+  "/v1/clusters/{cluster}/workloads:summary": {
+   "get": {
+    "description": "Needs \"list workloads\": in the namespace when one is named, else across the cluster.",
+    "operationId": "Workloads_SummarizeWorkloads",
+    "parameters": [
+     {
+      "description": "The cluster's id. At its own spoke, `local` too.",
+      "in": "path",
+      "name": "cluster",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "A Kubernetes namespace, a SLURM account, or a Unix user on a single machine.",
+      "in": "query",
+      "name": "namespace",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/propagator.v1.WorkloadsSummary"
+        }
+       }
+      },
+      "description": "A successful response."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/google.rpc.Status"
+        }
+       }
+      },
+      "description": "An unexpected error response."
+     }
+    },
+    "summary": "Counts the workloads, and those with a checkpoint to go back to",
+    "tags": [
+     "Workloads"
+    ]
+   }
   }
  },
  "security": [
@@ -9213,7 +10159,7 @@
    "name": "Usage"
   },
   {
-   "description": "The Cedana release the cluster's nodes run. The spoke, helper and UI images are the install's (the Helm chart's); a release picked here installs that release's cedana and plugins on each node, through the spoke, once the node runs no Cedana workloads.",
+   "description": "The Cedana release the cluster runs, and its upgrade to another. The whole cluster runs one: every node, the spoke, the helper and the UI change together, or not at all.",
    "name": "Releases"
   },
   {

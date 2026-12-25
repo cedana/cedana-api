@@ -30,6 +30,9 @@ message Operation {
   string workload_name = 19; // the workload's, as it was when the operation started
   string node = 20; // where its execution runs; empty until a restored one is placed
   bool gpu = 21; // its execution holds a GPU
+  // A restore: how long the workload had run when its checkpoint was taken, the runs it was itself
+  // restored from included, as far as they are known. The work it did not have to do again.
+  google.protobuf.Duration resumed = 22;
 }
 
 // One measure of storing a task's checkpoint. Every storage reports the common ones,
@@ -68,6 +71,9 @@ enum Trigger {
   TRIGGER_TOKEN_FACTORY = 6; // Token Factory, minting the checkpoint a model wakes from
 }
 
+// Why an operation failed. Those it names no cause for are INTERNAL, with the cause in Operation.message.
+// What the API refuses before there is an operation, such as an incompatible checkpoint or a workload with
+// another operation running, is the call's own error, and has none of these.
 enum FailureReason {
   FAILURE_REASON_UNSPECIFIED = 0;
   FAILURE_REASON_NOT_FOUND = 1; // no such workload or execution in the cluster

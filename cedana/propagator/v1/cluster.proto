@@ -70,6 +70,8 @@ message Node {
   NodeState state = 15;
   string state_reason = 16; // why it is not ready, in a few words
   NodeHealth health = 17; // unset until the node has reported it
+  double cpus = 18; // as its scheduler counts them: cores, or threads
+  int64 memory_bytes = 19;
 }
 
 // Whether Cedana can work on a node.
